@@ -91,16 +91,16 @@ En otra consola, ejecuta `node scripts/security-smoke.mjs` antes de crear cuenta
 
    Configura `VITE_WHATSAPP_NUMBER` como variable de compilación si se usará el botón de contacto. Escribe el número comercial en formato internacional, con solo dígitos. Confirma el destinatario abriendo el enlace del catálogo.
 
-4. Genera dos valores secretos distintos y cárgalos en **Settings → Variables and Secrets** del Worker o con Wrangler:
+4. El alta inicial necesita un código de un solo uso. Un despliegue nuevo puede usar un SHA-256 en base64url de un código aleatorio en `INITIAL_SETUP_TOKEN_HASH`. Guarda el código original en un lugar privado. También puedes configurar el código como secreto en Cloudflare:
 
    ```powershell
    npx wrangler secret put SESSION_SECRET
    npx wrangler secret put INITIAL_SETUP_TOKEN
    ```
 
-   `SESSION_SECRET` debe ser aleatorio y tener al menos 32 caracteres. El segundo valor permite crear la primera cuenta y se entrega solo al responsable del alta.
+   `SESSION_SECRET` es opcional para instalaciones nuevas. Si se omite, el servidor genera una clave aleatoria al completar el alta inicial y la guarda en D1. Si configuras tu propia clave, usa al menos 32 caracteres aleatorios.
 
-5. Abre la URL HTTPS del sitio, completa la configuración inicial y crea una cuenta administradora con una contraseña larga. Después de crearla, elimina `INITIAL_SETUP_TOKEN` de producción:
+5. Abre la URL HTTPS del sitio, completa la configuración inicial y crea una cuenta administradora con una contraseña larga. Si configuraste `INITIAL_SETUP_TOKEN` como secreto, elimínalo después del alta:
 
    ```powershell
    npx wrangler secret delete INITIAL_SETUP_TOKEN
@@ -108,7 +108,7 @@ En otra consola, ejecuta `node scripts/security-smoke.mjs` antes de crear cuenta
 
    Desde **Usuarios**, crea cuentas personales para el equipo. Mantén al menos dos administradores activos para evitar perder la gestión si una cuenta se desactiva.
 
-Cloudflare aplica `public/_headers` a los archivos estáticos. El servidor añade encabezados a las respuestas de la API y requiere la base D1 y el secreto de sesión para autenticar usuarios.
+Cloudflare aplica `public/_headers` a los archivos estáticos. El servidor añade encabezados a las respuestas de la API y requiere la base D1 para autenticar usuarios. El respaldo JSON de inventario contiene productos y movimientos. Las copias completas de D1 también pueden contener datos de autenticación y se guardan en un destino privado.
 
 ## Qué protege y qué no
 

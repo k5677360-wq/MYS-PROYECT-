@@ -4,6 +4,9 @@ compatibility_date = "2026-12-04"
 workers_dev = true
 preview_urls = false
 
+[vars]
+INITIAL_SETUP_TOKEN_HASH = "MBy_VsvyQwwZaV505buc7PF0JUP2fnaVOtWa5GkrPGA"
+
 [assets]
 directory = "./dist"
 binding = "ASSETS"

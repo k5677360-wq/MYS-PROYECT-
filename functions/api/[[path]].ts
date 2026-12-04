@@ -21,6 +21,7 @@ interface Env {
   DB: D1Database;
   SESSION_SECRET: string;
   INITIAL_SETUP_TOKEN: string;
+  INITIAL_SETUP_TOKEN_HASH?: string;
 }
 
 interface SessionUser {
@@ -124,6 +125,25 @@ function hasDatabase(env: Env): boolean {
 
 function hasSessionSecret(env: Env): boolean {
   return typeof env?.SESSION_SECRET === 'string' && env.SESSION_SECRET.length >= 32;
+}
+
+async function storedSessionSecret(db: D1Database): Promise<string | undefined> {
+  const table = await db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'runtime_secrets'").first();
+  if (!table) return undefined;
+  const row = await db.prepare("SELECT value FROM runtime_secrets WHERE name = 'session'").first<{ value: string }>();
+  return row?.value;
+}
+
+async function initializeSessionSecret(env: Env): Promise<string> {
+  if (hasSessionSecret(env)) return env.SESSION_SECRET;
+  await env.DB.batch([
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS runtime_secrets (name TEXT PRIMARY KEY, value TEXT NOT NULL)'),
+    env.DB.prepare("INSERT OR IGNORE INTO runtime_secrets (name, value) VALUES ('session', ?)")
+      .bind(toBase64Url(crypto.getRandomValues(new Uint8Array(32)))),
+  ]);
+  const secret = await storedSessionSecret(env.DB);
+  if (!secret || secret.length < 32) throw new Error('No se pudo inicializar la clave de sesión.');
+  return secret;
 }
 
 function isSameOrigin(request: Request): boolean {
@@ -378,13 +398,19 @@ async function login(request: Request, env: Env): Promise<Response> {
 
 async function setup(request: Request, env: Env): Promise<Response> {
   const body = await readBody(request);
-  if (!body || typeof body.setupToken !== 'string' || typeof env.INITIAL_SETUP_TOKEN !== 'string') return error('No se pudo completar la configuración inicial.', 400);
-  if (!constantTimeEqual(body.setupToken, env.INITIAL_SETUP_TOKEN)) return error('Token de configuración incorrecto.', 403);
+  if (!body || typeof body.setupToken !== 'string' || body.setupToken.length > 128) return error('No se pudo completar la configuración inicial.', 400);
+  if (!env.INITIAL_SETUP_TOKEN && !env.INITIAL_SETUP_TOKEN_HASH) return error('El alta inicial aún no está habilitada.', 503);
+  const candidate = env.INITIAL_SETUP_TOKEN
+    ? body.setupToken
+    : toBase64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body.setupToken))));
+  const expected = env.INITIAL_SETUP_TOKEN || env.INITIAL_SETUP_TOKEN_HASH || '';
+  if (!constantTimeEqual(candidate, expected)) return error('Token de configuración incorrecto.', 403);
   const count = await env.DB.prepare('SELECT COUNT(*) AS total FROM users').first<{ total: number }>();
   if ((count?.total || 0) !== 0) return error('La configuración inicial ya se completó.', 409);
   try {
+    const secret = await initializeSessionSecret(env);
     const user = await createUser(env.DB, { ...body, role: 'admin' }, 'admin', true);
-    const token = await makeSession(user.id, env.SESSION_SECRET);
+    const token = await makeSession(user.id, secret);
     return json({ user: { username: user.username, name: user.name, role: user.role } }, 201, { 'Set-Cookie': sessionCookie(request, token) });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : 'No se pudo crear el administrador.';
@@ -557,21 +583,35 @@ async function recordMovement(db: D1Database, input: Record<string, unknown>, us
 }
 
 export async function onRequest(context: { request: Request; env: Env }): Promise<Response> {
-  const { request, env } = context;
+  const { request } = context;
+  let { env } = context;
   const url = new URL(request.url);
   const route = url.pathname.replace(/^\/api\/?/, '').split('/').filter(Boolean);
   const method = request.method.toUpperCase();
 
   if (method !== 'GET' && !isSameOrigin(request)) return error('Origen de solicitud no permitido.', 403, 'invalid_origin');
-  if (!hasDatabase(env) || !hasSessionSecret(env)) return error('El backend no está configurado. Contacta al administrador del sistema.', 503, 'backend_not_configured');
+  if (!hasDatabase(env)) return error('El servidor no tiene una base D1 vinculada.', 503, 'backend_not_configured');
 
   try {
-    if (route[0] === 'health' && method === 'GET') return json({ ok: true });
+    if (route[0] === 'health' && method === 'GET') {
+      await env.DB.prepare('SELECT id FROM users LIMIT 1').first();
+      return json({ ok: true });
+    }
     if (route[0] === 'setup' && route[1] === 'status' && method === 'GET') {
       const count = await env.DB.prepare('SELECT COUNT(*) AS total FROM users').first<{ total: number }>();
       return json({ needsSetup: (count?.total || 0) === 0, configured: true });
     }
-    if (route[0] === 'setup' && route.length === 1 && method === 'POST') return setup(request, env);
+    if (route[0] === 'setup' && route.length === 1 && method === 'POST') return await setup(request, env);
+    if (route[0] === 'auth' && route[1] === 'me' && method === 'GET' && !cookieValue(request, SESSION_COOKIE)) {
+      return error('Inicia sesión para continuar.', 401, 'unauthorized');
+    }
+    if (!hasSessionSecret(env)) {
+      const secret = await storedSessionSecret(env.DB);
+      if (secret) env = { ...env, SESSION_SECRET: secret };
+    }
+    if (!hasSessionSecret(env) && route[0] === 'auth' && route[1] === 'login') {
+      return error('Completa primero el alta del administrador.', 503, 'setup_required');
+    }
     if (route[0] === 'auth' && route[1] === 'login' && method === 'POST') return login(request, env);
     if (route[0] === 'auth' && route[1] === 'logout' && method === 'POST') {
       return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(request, '', 0) });
