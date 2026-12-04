@@ -5,5 +5,5 @@ pages_build_output_dir = "dist"
 [[d1_databases]]
 binding = "DB"
 database_name = "mys-inventory"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "a1df9d12-a80e-4686-8a2c-a340e4287a45"
 migrations_dir = "migrations"
