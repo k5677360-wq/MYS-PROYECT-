@@ -52,7 +52,9 @@ interface Product {
 
 const SESSION_COOKIE = 'mys_session';
 const SESSION_SECONDS = 8 * 60 * 60;
-const PASSWORD_ITERATIONS = 310_000;
+const PASSWORD_ITERATIONS = 100_000;
+const LEGACY_PASSWORD_ITERATIONS = 310_000;
+const PASSWORD_HASH_PREFIX = 'pbkdf2-sha256$100000$';
 const MAX_BODY_LENGTH = 750_000;
 
 function json(data: unknown, status = 200, headers: HeadersInit = {}): Response {
@@ -245,10 +247,10 @@ function cleanUser(user: SessionUser) {
   return { username: user.username, name: user.name, role: user.role };
 }
 
-async function passwordHash(password: string, salt: string): Promise<string> {
+async function passwordHash(password: string, salt: string, iterations = PASSWORD_ITERATIONS): Promise<string> {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
   const derived = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', salt: fromBase64(salt), iterations: PASSWORD_ITERATIONS, hash: 'SHA-256' },
+    { name: 'PBKDF2', salt: fromBase64(salt), iterations, hash: 'SHA-256' },
     key, 256,
   );
   return toBase64(new Uint8Array(derived));
@@ -271,7 +273,7 @@ async function createUser(
   const id = crypto.randomUUID();
   const saltBytes = crypto.getRandomValues(new Uint8Array(16));
   const salt = toBase64(saltBytes);
-  const hash = await passwordHash(password, salt);
+  const hash = PASSWORD_HASH_PREFIX + await passwordHash(password, salt);
   const statement = onlyWhenEmpty
     ? `INSERT INTO users (id, username, name, role, password_salt, password_hash, active, created_at)
        SELECT ?, ?, ?, ?, ?, ?, 1, ? WHERE NOT EXISTS (SELECT 1 FROM users)`
@@ -388,8 +390,11 @@ async function login(request: Request, env: Env): Promise<Response> {
     'SELECT id, username, name, role, active, password_salt, password_hash FROM users WHERE username = ? LIMIT 1',
   ).bind(username).first<SessionUser>();
   const salt = user?.password_salt || 'AAAAAAAAAAAAAAAAAAAAAA==';
-  const actualHash = await passwordHash(body.password, salt);
-  const valid = Boolean(user && user.active === 1 && constantTimeEqual(actualHash, user.password_hash || ''));
+  const expected = user?.password_hash || '';
+  const versioned = expected.startsWith(PASSWORD_HASH_PREFIX);
+  const iterations = expected && !versioned ? LEGACY_PASSWORD_ITERATIONS : PASSWORD_ITERATIONS;
+  const hash = await passwordHash(body.password, salt, iterations);
+  const valid = Boolean(user && user.active === 1 && constantTimeEqual(versioned ? PASSWORD_HASH_PREFIX + hash : hash, expected));
   if (!valid || !user) return error('Usuario o contraseña incorrectos.', 401, 'invalid_credentials');
   await env.DB.prepare('DELETE FROM login_attempts WHERE ip_hash = ?').bind(ipDigest).run();
   const token = await makeSession(user.id, env.SESSION_SECRET);
@@ -612,7 +617,7 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
     if (!hasSessionSecret(env) && route[0] === 'auth' && route[1] === 'login') {
       return error('Completa primero el alta del administrador.', 503, 'setup_required');
     }
-    if (route[0] === 'auth' && route[1] === 'login' && method === 'POST') return login(request, env);
+    if (route[0] === 'auth' && route[1] === 'login' && method === 'POST') return await login(request, env);
     if (route[0] === 'auth' && route[1] === 'logout' && method === 'POST') {
       return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(request, '', 0) });
     }
