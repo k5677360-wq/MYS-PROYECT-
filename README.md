@@ -16,7 +16,7 @@ El sitio necesita conexión para consultar y guardar datos. El navegador no cons
 npm install
 npm run build
 npx wrangler d1 migrations apply mys-inventory --local
-npx wrangler pages dev dist --binding SESSION_SECRET=local-only-session-secret-change-before-deploy-123456 --binding INITIAL_SETUP_TOKEN=local-only-setup-token
+npm run dev:pages -- --binding SESSION_SECRET=local-only-session-secret-change-before-deploy-123456 --binding INITIAL_SETUP_TOKEN=local-only-setup-token
 ```
 
 Abre la URL local que indique Wrangler. La primera vez, usa `local-only-setup-token` en el formulario de configuración para crear una cuenta administradora. Las contraseñas deben tener al menos 12 caracteres. El D1 local se guarda en `.wrangler/state` y no comparte datos con producción.
@@ -46,7 +46,7 @@ La herramienta reconstruye productos y movimientos en un archivo SQLite nuevo y 
 | Lugar | Contenido |
 | --- | --- |
 | GitHub | Código, migraciones y fotos de demostración. Mantén los respaldos, credenciales, Excel con datos reales y archivos de la base fuera del repositorio. |
-| Cloudflare Pages | La web publicada y las funciones que procesan las operaciones. |
+| Cloudflare Workers | La web publicada y la API que procesa las operaciones. |
 | Cloudflare D1 | Productos, existencias, movimientos, cuentas y fotos comprimidas subidas o tomadas desde la aplicación. Las fotos adjuntas se almacenan en el registro del producto. |
 | PC o iCloud Drive | Copias JSON de inventario y descargas Excel. En un navegador compatible puedes elegir una carpeta de iCloud Drive ya sincronizada en Windows. Comprueba en iCloud que el archivo se haya sincronizado. |
 
@@ -66,12 +66,12 @@ Usa un estado nuevo de Wrangler para que el ensayo conserve los datos de tu base
 
 ```powershell
 npx wrangler d1 migrations apply mys-inventory --local --persist-to .wrangler/ensayo-nuevo
-npx wrangler pages dev dist --ip 127.0.0.1 --port 4173 --persist-to .wrangler/ensayo-nuevo --binding SESSION_SECRET=local-only-session-secret-change-before-deploy-123456 --binding INITIAL_SETUP_TOKEN=local-only-setup-token
+npm run dev:pages -- --ip 127.0.0.1 --port 4173 --persist-to .wrangler/ensayo-nuevo --binding SESSION_SECRET=local-only-session-secret-change-before-deploy-123456 --binding INITIAL_SETUP_TOKEN=local-only-setup-token
 ```
 
 En otra consola, ejecuta `node scripts/security-smoke.mjs` antes de crear cuentas. La prueba agrega usuarios y movimientos de ejemplo solo en ese estado local. Para repetirla, elige otra carpeta nueva en ambos comandos.
 
-## Despliegue en Cloudflare Pages
+## Despliegue en Cloudflare Workers
 
 1. Crea la base de datos D1:
 
@@ -79,7 +79,7 @@ En otra consola, ejecuta `node scripts/security-smoke.mjs` antes de crear cuenta
    npx wrangler d1 create mys-inventory
    ```
 
-   Copia el `database_id` que devuelve el comando en `wrangler.toml`, reemplazando el valor `00000000-0000-0000-0000-000000000000`.
+   Si cambias de base, actualiza el `database_id` en `wrangler.toml` y en `wrangler.pages.toml`, que se usa en la simulación local.
 
 2. Aplica el esquema en producción:
 
@@ -87,28 +87,28 @@ En otra consola, ejecuta `node scripts/security-smoke.mjs` antes de crear cuenta
    npx wrangler d1 migrations apply mys-inventory --remote
    ```
 
-3. Conecta el repositorio a Cloudflare Pages con `npm run build` como comando de compilación y `dist` como directorio de salida. Conserva el binding de D1 con nombre `DB` en producción y en Preview.
+3. Conecta el repositorio al Worker `mys-proyect` con `npm run build` como comando de compilación y `npx wrangler deploy` como comando de despliegue. El archivo `wrangler.toml` enlaza la base D1 y sirve los archivos de `dist`.
 
    Configura `VITE_WHATSAPP_NUMBER` como variable de compilación si se usará el botón de contacto. Escribe el número comercial en formato internacional, con solo dígitos. Confirma el destinatario abriendo el enlace del catálogo.
 
-4. Genera dos valores secretos distintos para producción y cárgalos en el proyecto Pages:
+4. Genera dos valores secretos distintos y cárgalos en **Settings → Variables and Secrets** del Worker o con Wrangler:
 
    ```powershell
-   npx wrangler pages secret put SESSION_SECRET --project-name inventario-pwa
-   npx wrangler pages secret put INITIAL_SETUP_TOKEN --project-name inventario-pwa
+   npx wrangler secret put SESSION_SECRET
+   npx wrangler secret put INITIAL_SETUP_TOKEN
    ```
 
-   `SESSION_SECRET` debe ser aleatorio y tener al menos 32 caracteres. El segundo valor permite crear la primera cuenta y no está incluido en el código fuente. Configura secretos separados para Preview.
+   `SESSION_SECRET` debe ser aleatorio y tener al menos 32 caracteres. El segundo valor permite crear la primera cuenta y se entrega solo al responsable del alta.
 
 5. Abre la URL HTTPS del sitio, completa la configuración inicial y crea una cuenta administradora con una contraseña larga. Después de crearla, elimina `INITIAL_SETUP_TOKEN` de producción:
 
    ```powershell
-   npx wrangler pages secret delete INITIAL_SETUP_TOKEN --project-name inventario-pwa
+   npx wrangler secret delete INITIAL_SETUP_TOKEN
    ```
 
    Desde **Usuarios**, crea cuentas personales para el equipo. Mantén al menos dos administradores activos para evitar perder la gestión si una cuenta se desactiva.
 
-Las páginas de Cloudflare aplican los encabezados de `public/_headers`; Pages Functions añade sus propios encabezados a las respuestas de la API. Las funciones requieren el binding D1 y los secretos anteriores: si faltan, la API falla cerrada y no autentica usuarios.
+Cloudflare aplica `public/_headers` a los archivos estáticos. El servidor añade encabezados a las respuestas de la API y requiere la base D1 y el secreto de sesión para autenticar usuarios.
 
 ## Qué protege y qué no
 

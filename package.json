@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:pages": "wrangler pages dev dist",
+    "dev:pages": "wrangler pages dev dist --config wrangler.pages.toml",
     "build": "tsc && vite build",
     "preview": "vite preview"
   },

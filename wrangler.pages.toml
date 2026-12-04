@@ -1,0 +1,9 @@
+name = "inventario-pwa"
+compatibility_date = "2026-12-04"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mys-inventory"
+database_id = "a1df9d12-a80e-4686-8a2c-a340e4287a45"
+migrations_dir = "migrations"
