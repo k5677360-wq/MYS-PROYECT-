@@ -5,10 +5,11 @@ import { UserSession } from '../types';
 
 interface LoginModalProps {
   needsSetup: boolean;
+  notice?: string;
   onLoginSuccess: (session: UserSession) => void;
 }
 
-export const LoginModal: React.FC<LoginModalProps> = ({ needsSetup, onLoginSuccess }) => {
+export const LoginModal: React.FC<LoginModalProps> = ({ needsSetup, notice, onLoginSuccess }) => {
   const [username, setUsername] = useState('');
   const [name, setName] = useState('');
   const [setupToken, setSetupToken] = useState('');
@@ -81,6 +82,11 @@ export const LoginModal: React.FC<LoginModalProps> = ({ needsSetup, onLoginSucce
 
         {/* Login Form */}
         <form onSubmit={handleSubmit} className="space-y-4 p-4 sm:p-6">
+          {notice && (
+            <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+              {notice}
+            </p>
+          )}
           {error && (
             <div
               role="alert"

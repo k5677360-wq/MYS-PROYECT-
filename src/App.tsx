@@ -13,6 +13,7 @@ import { ClientCatalogView } from './components/ClientCatalogView';
 import { UsersView } from './components/UsersView';
 import { StorageService, DEFAULT_CATEGORIES, DEFAULT_TAGS, InventorySnapshot, MovementInput } from './services/storage';
 import { AuthService } from './services/auth';
+import { useSessionActivity } from './services/useSessionActivity';
 import { ApiError } from './services/api';
 import { Product, Movement, ActiveTab, UserSession, MovementType } from './types';
 import { CheckCircle2, AlertCircle, Info, LoaderCircle } from 'lucide-react';
@@ -33,6 +34,7 @@ export function App() {
   const [authChecked, setAuthChecked] = useState(false);
   const [needsSetup, setNeedsSetup] = useState(false);
   const [authStatusError, setAuthStatusError] = useState('');
+  const [sessionNotice, setSessionNotice] = useState('');
   const [isPublicCatalogMode, setIsPublicCatalogMode] = useState<boolean>(() =>
     window.location.hash.toLowerCase().includes('catalogo') || new URLSearchParams(window.location.search).has('catalogo'),
   );
@@ -75,6 +77,28 @@ export function App() {
   const categories = useMemo(() => Array.from(new Set([...DEFAULT_CATEGORIES, ...products.map(product => product.category)])).sort(), [products]);
   const availableTags = useMemo(() => Array.from(new Set([...DEFAULT_TAGS, ...products.flatMap(product => product.tags)])).sort(), [products]);
   const publicCategories = useMemo(() => Array.from(new Set(publicProducts.map(product => product.category))).sort(), [publicProducts]);
+
+  const endSession = useCallback((notice = '') => {
+    setCurrentUser(null);
+    setSessionNotice(notice);
+    setPrivateSnapshot(undefined);
+    setBackupFolder(undefined);
+    setPendingMovement(undefined);
+    setActiveTab('dashboard');
+    setMobileMenuOpen(false);
+    setActiveTagFilter(null);
+    setGlobalSearch('');
+    setIsProductModalOpen(false);
+    setProductToEdit(null);
+    setScannedProductCode('');
+    setIsScannerOpen(false);
+    setIsBarcodeModalOpen(false);
+    setBarcodeSelectedProduct(null);
+    setIsStockMovementModalOpen(false);
+    setToasts([]);
+  }, []);
+
+  useSessionActivity(currentUser, endSession);
 
   useEffect(() => {
     if (!account) return;
@@ -144,9 +168,7 @@ export function App() {
       } catch (cause) {
         if (controller.signal.aborted) return;
         if (!showCatalog && cause instanceof ApiError && cause.status === 401) {
-          setPrivateSnapshot(undefined);
-          setBackupFolder(undefined);
-          setCurrentUser(null);
+          endSession('Tu sesión terminó. Vuelve a iniciar sesión.');
           return;
         }
         if (showCatalog) setPublicCatalogError('No se pudo actualizar el catálogo. Volveremos a intentarlo.');
@@ -156,7 +178,7 @@ export function App() {
     };
     void refresh();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [account, showCatalog, refreshPrivateData, showToast]);
+  }, [account, showCatalog, refreshPrivateData, showToast, endSession]);
 
   useEffect(() => {
     if (!currentUser || currentUser.role === 'admin') return;
@@ -272,17 +294,14 @@ export function App() {
 
   const handleLoginSuccess = (session: UserSession) => {
     setCurrentUser(session);
+    setSessionNotice('');
     setNeedsSetup(false);
     setAuthStatusError('');
   };
 
   const handleLogout = async () => {
+    endSession();
     try { await AuthService.logout(); } catch { /* El estado local se limpia aunque falle la red. */ }
-    setCurrentUser(null);
-    setPrivateSnapshot(undefined);
-    setBackupFolder(undefined);
-    setPendingMovement(undefined);
-    setActiveTab('dashboard');
   };
 
   const handleOpenPrintBarcode = (product?: Product) => {
@@ -340,7 +359,7 @@ export function App() {
   if (!currentUser) {
     return (
       <div className="relative">
-        <LoginModal needsSetup={needsSetup} onLoginSuccess={handleLoginSuccess} />
+        <LoginModal needsSetup={needsSetup} notice={sessionNotice} onLoginSuccess={handleLoginSuccess} />
         {authStatusError && (
           <div role="alert" className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-xl rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">
             {authStatusError}{' '}

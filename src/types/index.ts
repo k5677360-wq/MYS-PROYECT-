@@ -34,10 +34,10 @@ export interface UserSession {
   username: string;
   role: 'admin' | 'cajero';
   name: string;
-  expiresAt?: number;
+  idleRemainingMs: number;
 }
 
-export interface UserRecord extends UserSession {
+export interface UserRecord extends Pick<UserSession, 'username' | 'role' | 'name'> {
   id: string;
   active: number;
   createdAt: string;

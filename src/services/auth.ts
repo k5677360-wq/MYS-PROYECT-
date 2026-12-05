@@ -35,4 +35,11 @@ export const AuthService = {
   async logout(): Promise<void> {
     await apiRequest('auth/logout', { method: 'POST', body: '{}' });
   },
+
+  async recordActivity(idleMs: number, signal: AbortSignal): Promise<number> {
+    const result = await apiRequest<{ idleRemainingMs: number }>('auth/activity', {
+      method: 'POST', body: JSON.stringify({ idleMs }), signal,
+    });
+    return result.idleRemainingMs;
+  },
 };

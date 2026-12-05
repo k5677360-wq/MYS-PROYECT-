@@ -34,6 +34,12 @@ interface SessionUser {
   password_hash: string;
 }
 
+interface AuthorizedSession {
+  user: SessionUser;
+  expiresAt: number;
+  idleUntil: number;
+}
+
 interface Product {
   id: string;
   code: string;
@@ -51,7 +57,8 @@ interface Product {
 }
 
 const SESSION_COOKIE = 'mys_session';
-const SESSION_SECONDS = 8 * 60 * 60;
+const SESSION_LIMIT_MS = 8 * 60 * 60 * 1000;
+const SESSION_IDLE_MS = 5 * 60 * 1000;
 const PASSWORD_ITERATIONS = 100_000;
 const LEGACY_PASSWORD_ITERATIONS = 310_000;
 const PASSWORD_HASH_PREFIX = 'pbkdf2-sha256$100000$';
@@ -116,7 +123,7 @@ function cookieValue(request: Request, name: string): string | null {
   return null;
 }
 
-function sessionCookie(request: Request, value: string, maxAge = SESSION_SECONDS): string {
+function sessionCookie(request: Request, value: string, maxAge: number): string {
   const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : '';
   return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
 }
@@ -212,17 +219,28 @@ async function sessionCredential(hash: string, secret: string): Promise<string> 
   return toBase64Url(await hmac(`session-password:${hash}`, secret));
 }
 
-async function makeSession(user: Pick<SessionUser, 'id' | 'password_hash'>, secret: string): Promise<string> {
+async function issueSessionCookie(request: Request, session: AuthorizedSession, secret: string): Promise<{ 'Set-Cookie': string }> {
   const payload = toBase64Url(new TextEncoder().encode(JSON.stringify({
-    sub: user.id,
-    credential: await sessionCredential(user.password_hash, secret),
-    exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS,
+    sub: session.user.id,
+    credential: await sessionCredential(session.user.password_hash, secret),
+    exp: session.expiresAt,
+    idle: session.idleUntil,
   })));
   const signature = toBase64Url(await hmac(payload, secret));
-  return `${payload}.${signature}`;
+  const maxAge = Math.max(0, Math.ceil((session.idleUntil - Date.now()) / 1000));
+  return { 'Set-Cookie': sessionCookie(request, `${payload}.${signature}`, maxAge) };
 }
 
-async function requireUser(request: Request, env: Env): Promise<SessionUser | null> {
+function startSession(user: SessionUser): AuthorizedSession {
+  const now = Date.now();
+  return { user, expiresAt: now + SESSION_LIMIT_MS, idleUntil: now + SESSION_IDLE_MS };
+}
+
+function sessionDetails(session: AuthorizedSession) {
+  return { ...cleanUser(session.user), idleRemainingMs: Math.max(0, session.idleUntil - Date.now()) };
+}
+
+async function getSession(request: Request, env: Env): Promise<AuthorizedSession | null> {
   const token = cookieValue(request, SESSION_COOKIE);
   if (!token || !hasSessionSecret(env)) return null;
   const separator = token.lastIndexOf('.');
@@ -233,16 +251,33 @@ async function requireUser(request: Request, env: Env): Promise<SessionUser | nu
   if (!constantTimeEqual(signature, expected)) return null;
   try {
     const session = JSON.parse(new TextDecoder().decode(fromBase64Url(payload)));
-    if (typeof session.sub !== 'string' || typeof session.credential !== 'string' || !Number.isInteger(session.exp) || session.exp <= Date.now() / 1000) return null;
+    if (typeof session.sub !== 'string' || typeof session.credential !== 'string' ||
+      !Number.isSafeInteger(session.exp) || !Number.isSafeInteger(session.idle) ||
+      session.idle > session.exp || session.idle <= Date.now()) return null;
     const user = await env.DB.prepare(
       'SELECT id, username, name, role, active, password_hash FROM users WHERE id = ? LIMIT 1',
     ).bind(session.sub).first<SessionUser>();
     if (!user || user.active !== 1 || (user.role !== 'admin' && user.role !== 'cajero')) return null;
     if (!constantTimeEqual(session.credential, await sessionCredential(user.password_hash, env.SESSION_SECRET))) return null;
-    return user;
+    if (session.idle <= Date.now()) return null;
+    return { user, expiresAt: session.exp, idleUntil: session.idle };
   } catch {
     return null;
   }
+}
+
+async function recordSessionActivity(request: Request, env: Env, session: AuthorizedSession): Promise<Response> {
+  const body = await readBody(request);
+  const idleMs = body?.idleMs;
+  if (typeof idleMs !== 'number' || !Number.isSafeInteger(idleMs) || idleMs < 0 || idleMs >= SESSION_IDLE_MS) {
+    return error('No se pudo registrar la actividad de la sesión.', 400);
+  }
+  const now = Date.now();
+  if (session.idleUntil <= now) return error('Inicia sesión para continuar.', 401, 'unauthorized');
+  const idleUntil = Math.max(session.idleUntil, Math.min(session.expiresAt, now + SESSION_IDLE_MS - idleMs));
+  const updated = { ...session, idleUntil };
+  const headers = idleUntil === session.idleUntil ? {} : await issueSessionCookie(request, updated, env.SESSION_SECRET);
+  return json({ idleRemainingMs: sessionDetails(updated).idleRemainingMs }, 200, headers);
 }
 
 function requireRole(user: SessionUser, role: 'admin'): Response | null {
@@ -307,8 +342,8 @@ async function changeUserPassword(request: Request, env: Env, user: SessionUser,
     .bind(salt, hash, targetId, target.password_hash).run();
   if (!update.meta?.changes) return error('La contraseña ya cambió en otra sesión. Vuelve a intentarlo.', 409);
   if (user.id === targetId) {
-    const token = await makeSession({ id: user.id, password_hash: hash }, env.SESSION_SECRET);
-    return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(request, token) });
+    const session = startSession({ ...user, password_hash: hash });
+    return json({ ok: true }, 200, await issueSessionCookie(request, session, env.SESSION_SECRET));
   }
   return json({ ok: true });
 }
@@ -427,8 +462,9 @@ async function login(request: Request, env: Env): Promise<Response> {
   const valid = Boolean(user && user.active === 1 && constantTimeEqual(versioned ? PASSWORD_HASH_PREFIX + hash : hash, expected));
   if (!valid || !user) return error('Usuario o contraseña incorrectos.', 401, 'invalid_credentials');
   await env.DB.prepare('DELETE FROM login_attempts WHERE ip_hash = ?').bind(ipDigest).run();
-  const token = await makeSession(user, env.SESSION_SECRET);
-  return json({ user: cleanUser(user) }, 200, { 'Set-Cookie': sessionCookie(request, token) });
+  const session = startSession(user);
+  const headers = await issueSessionCookie(request, session, env.SESSION_SECRET);
+  return json({ user: sessionDetails(session) }, 200, headers);
 }
 
 async function setup(request: Request, env: Env): Promise<Response> {
@@ -445,8 +481,9 @@ async function setup(request: Request, env: Env): Promise<Response> {
   try {
     const secret = await initializeSessionSecret(env);
     const user = await createUser(env.DB, { ...body, role: 'admin' }, 'admin', true);
-    const token = await makeSession(user, secret);
-    return json({ user: { username: user.username, name: user.name, role: user.role } }, 201, { 'Set-Cookie': sessionCookie(request, token) });
+    const session = startSession(user);
+    const headers = await issueSessionCookie(request, session, secret);
+    return json({ user: sessionDetails(session) }, 201, headers);
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : 'No se pudo crear el administrador.';
     return error(message, message.startsWith('D1_ERROR') ? 409 : 400);
@@ -651,11 +688,6 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
     if (route[0] === 'auth' && route[1] === 'logout' && method === 'POST') {
       return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(request, '', 0) });
     }
-    if (route[0] === 'auth' && route[1] === 'me' && method === 'GET') {
-      const user = await requireUser(request, env);
-      return user ? json({ user: cleanUser(user) }) : error('Inicia sesión para continuar.', 401, 'unauthorized');
-    }
-
     const parsedRevision = Number(url.searchParams.get('revision') ?? -1);
     const revision = Number.isSafeInteger(parsedRevision) ? parsedRevision : -1;
     if (route[0] === 'catalog' && method === 'GET') {
@@ -664,16 +696,21 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
       return json({ products: (rows.results || []).map(parseProduct).map(publicProduct) });
     }
 
-    const user = await requireUser(request, env);
-    if (!user) return error('Inicia sesión para continuar.', 401, 'unauthorized');
+    const session = await getSession(request, env);
+    if (!session) return error('Inicia sesión para continuar.', 401, 'unauthorized');
+    const { user } = session;
+
+    if (route[0] === 'auth' && route[1] === 'me' && method === 'GET') {
+      return json({ user: sessionDetails(session) });
+    }
+    if (route[0] === 'auth' && route[1] === 'activity' && route.length === 2 && method === 'POST') {
+      return await recordSessionActivity(request, env, session);
+    }
 
     if (route[0] === 'inventory' && route[1] === 'sync' && method === 'GET') {
       return await inventorySnapshot(env.DB, revision, user.role);
     }
 
-    if (route[0] === 'inventory' && route[1] === 'sync' && method === 'GET') {
-      return inventorySnapshot(env.DB, revision, user.role);
-    }
     if (route[0] === 'inventory' && route[1] === 'backup' && method === 'GET') {
       const denied = requireRole(user, 'admin');
       if (denied) return denied;
