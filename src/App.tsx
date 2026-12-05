@@ -42,6 +42,7 @@ export function App() {
   const [backingUp, setBackingUp] = useState(false);
   const [backupFolder, setBackupFolder] = useState<FileSystemDirectoryHandle>();
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null);
   const [globalSearch, setGlobalSearch] = useState('');
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
@@ -62,6 +63,15 @@ export function App() {
   const movements = privateData?.movements ?? emptyMovements;
   const publicProducts = publicSnapshot?.products ?? emptyProducts;
   const showCatalog = isPublicCatalogMode || activeTab === 'client_catalog';
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [mobileMenuOpen]);
   const categories = useMemo(() => Array.from(new Set([...DEFAULT_CATEGORIES, ...products.map(product => product.category)])).sort(), [products]);
   const availableTags = useMemo(() => Array.from(new Set([...DEFAULT_TAGS, ...products.flatMap(product => product.tags)])).sort(), [products]);
   const publicCategories = useMemo(() => Array.from(new Set(publicProducts.map(product => product.category))).sort(), [publicProducts]);
@@ -350,8 +360,8 @@ export function App() {
   }
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden" style={{ background: '#f4f5f8' }}>
-      <div className="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none no-print">
+    <div className="flex h-dvh flex-col overflow-hidden" style={{ background: '#f4f5f8' }}>
+      <div className="pointer-events-none fixed inset-x-3 top-4 z-50 flex flex-col gap-2 sm:left-auto sm:right-4 sm:w-full sm:max-w-xs no-print">
         {toasts.map(toast => (
           <div key={toast.id} className="pointer-events-auto px-4 py-3 rounded-lg shadow-md flex items-center gap-2.5 text-xs font-semibold animate-fade-in" style={{
             background: toast.type === 'error' ? '#fef2f2' : '#ffffff',
@@ -368,11 +378,13 @@ export function App() {
 
       <TopNav
         currentUser={currentUser}
+        mobileMenuOpen={mobileMenuOpen}
+        onToggleMobileMenu={() => setMobileMenuOpen(open => !open)}
         searchQuery={globalSearch}
         onSearchChange={handleGlobalSearch}
-        onLogout={handleLogout}
-        onOpenScanner={() => setIsScannerOpen(true)}
-        onOpenClientCatalog={() => setActiveTab('client_catalog')}
+        onLogout={() => { setMobileMenuOpen(false); void handleLogout(); }}
+        onOpenScanner={() => { setMobileMenuOpen(false); setIsScannerOpen(true); }}
+        onOpenClientCatalog={() => { setMobileMenuOpen(false); setActiveTab('client_catalog'); }}
         onBackup={() => { void handleBackup(); }}
         backingUp={backingUp}
         onBackupFolder={folderPicker.showDirectoryPicker ? () => { void handleBackupFolder(); } : undefined}
@@ -388,16 +400,21 @@ export function App() {
         </div>
       )}
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        {mobileMenuOpen && (
+          <button type="button" aria-label="Cerrar menú" onClick={() => setMobileMenuOpen(false)} className="fixed inset-0 z-40 bg-slate-950/50 md:hidden no-print" />
+        )}
         <Sidebar
           activeTab={activeTab}
-          setActiveTab={tab => { setActiveTab(tab); setActiveTagFilter(null); }}
-          onOpenScanner={() => setIsScannerOpen(true)}
-          onNewProduct={() => { if (isAdmin) { setProductToEdit(null); setIsProductModalOpen(true); } }}
+          mobileOpen={mobileMenuOpen}
+          onCloseMobile={() => setMobileMenuOpen(false)}
+          setActiveTab={tab => { setMobileMenuOpen(false); setActiveTab(tab); setActiveTagFilter(null); }}
+          onOpenScanner={() => { setMobileMenuOpen(false); setIsScannerOpen(true); }}
+          onNewProduct={() => { if (isAdmin) { setMobileMenuOpen(false); setProductToEdit(null); setIsProductModalOpen(true); } }}
           isAdmin={Boolean(isAdmin)}
         />
 
-        <main className="flex-1 overflow-y-auto px-6 py-5" style={{ background: '#f4f5f8' }}>
+        <main className="min-w-0 flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-5" style={{ background: '#f4f5f8' }}>
           <div className="max-w-7xl mx-auto">
             {activeTab === 'dashboard' && (
               <Dashboard

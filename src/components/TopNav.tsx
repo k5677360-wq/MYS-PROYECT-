@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, Settings, HelpCircle, ChevronDown, User, Bell, Eye } from 'lucide-react';
+import { Search, Settings, HelpCircle, ChevronDown, Eye, Menu, ScanLine } from 'lucide-react';
 import { UserSession } from '../types';
 
 interface TopNavProps {
@@ -13,6 +13,8 @@ interface TopNavProps {
   backingUp: boolean;
   onBackupFolder?: () => void;
   backupFolderName?: string;
+  mobileMenuOpen: boolean;
+  onToggleMobileMenu: () => void;
 }
 
 export const TopNav: React.FC<TopNavProps> = ({
@@ -26,21 +28,25 @@ export const TopNav: React.FC<TopNavProps> = ({
   backingUp,
   onBackupFolder,
   backupFolderName,
+  mobileMenuOpen,
+  onToggleMobileMenu,
 }) => {
   const [logoOk, setLogoOk] = useState(true);
   const [userDropdown, setUserDropdown] = useState(false);
 
   return (
     <header
-      className="w-full flex items-center justify-between px-4 z-30 no-print"
+      className="z-30 flex min-h-14 w-full shrink-0 items-center justify-between gap-2 px-2 no-print sm:px-4 md:min-h-[50px]"
       style={{
-        height: 50,
         background: '#ffffff',
         borderBottom: '1px solid #e5e7eb',
       }}
     >
       {/* Left: Brand + Dropdown Chevron like Zoho */}
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-1 sm:gap-3">
+        <button type="button" aria-label="Abrir menú" aria-expanded={mobileMenuOpen} aria-controls="inventory-navigation" onClick={onToggleMobileMenu} className="grid size-11 shrink-0 place-items-center rounded-lg text-slate-700 hover:bg-slate-100 md:hidden">
+          <Menu size={21} />
+        </button>
         <div className="flex items-center gap-2 cursor-pointer">
           <div
             className="flex items-center justify-center rounded overflow-hidden"
@@ -66,7 +72,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             <span style={{ fontSize: 16, fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
               MY<span style={{ color: '#c0392b' }}>S</span>
             </span>
-            <ChevronDown size={14} style={{ color: '#6b7280' }} />
+            <ChevronDown size={14} className="hidden md:block" style={{ color: '#6b7280' }} />
           </div>
         </div>
       </div>
@@ -98,12 +104,13 @@ export const TopNav: React.FC<TopNavProps> = ({
       </div>
 
       {/* Right: User + Quick Action + Help + Settings */}
-      <div className="flex items-center gap-3">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-3">
         {/* Client Catalog Button */}
         <button
           onClick={onOpenClientCatalog}
-          className="inline-flex items-center gap-1.5 px-3 py-1 rounded text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100 transition shadow-2xs"
+          className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 shadow-2xs transition hover:bg-emerald-100 sm:min-h-0 sm:px-3"
           title="Abrir la subpágina que ven los clientes"
+          aria-label="Catálogo Clientes"
         >
           <Eye size={13} />
           <span className="hidden sm:inline">Catálogo Clientes</span>
@@ -112,17 +119,19 @@ export const TopNav: React.FC<TopNavProps> = ({
         {/* Scanner quick button */}
         <button
           onClick={onOpenScanner}
-          className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded text-xs font-semibold text-white transition"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded px-2.5 py-1 text-xs font-semibold text-white transition md:min-h-0 md:px-3"
           style={{ background: '#c0392b' }}
         >
-          Escanear
+          <ScanLine size={15} aria-hidden="true" /> Escanear
         </button>
 
         {/* User profile with dropdown */}
         <div className="relative">
           <button
             onClick={() => setUserDropdown(!userDropdown)}
-            className="flex items-center gap-2 py-1 px-1.5 rounded hover:bg-gray-100 transition"
+            aria-label="Menú de la cuenta"
+            aria-expanded={userDropdown}
+            className="flex min-h-11 items-center gap-1 rounded px-1.5 py-1 transition hover:bg-gray-100 sm:gap-2 md:min-h-0"
           >
             <div
               className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white"
@@ -130,7 +139,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             >
               {currentUser.name.charAt(0)}
             </div>
-            <span className="hidden sm:inline text-xs font-medium text-gray-700">
+            <span className="hidden max-w-32 truncate text-xs font-medium text-gray-700 sm:inline">
               {currentUser.name}
             </span>
             <ChevronDown size={13} style={{ color: '#6b7280' }} />
@@ -174,12 +183,12 @@ export const TopNav: React.FC<TopNavProps> = ({
         </div>
 
         {/* Settings icon */}
-        <button className="text-gray-500 hover:text-gray-800 p-1" title="Configuración">
+        <button className="hidden p-1 text-gray-500 hover:text-gray-800 lg:block" title="Configuración">
           <Settings size={16} />
         </button>
 
         {/* Help icon */}
-        <button className="text-gray-500 hover:text-gray-800 p-1" title="Ayuda">
+        <button className="hidden p-1 text-gray-500 hover:text-gray-800 lg:block" title="Ayuda">
           <HelpCircle size={16} />
         </button>
       </div>

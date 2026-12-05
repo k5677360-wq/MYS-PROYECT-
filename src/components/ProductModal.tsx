@@ -234,7 +234,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
         className="w-full rounded-2xl shadow-2xl overflow-hidden flex flex-col"
         style={{
           maxWidth: 720,
-          maxHeight: '95vh',
+          maxHeight: '95dvh',
           background: 'var(--surface)',
           border: '1px solid var(--border)',
         }}
@@ -263,7 +263,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
         {/* Scrollable body */}
         <form onSubmit={handleSubmit} className="overflow-y-auto flex-1">
-          <div className="p-5 sm:p-6 space-y-6">
+          <div className="space-y-5 p-4 sm:space-y-6 sm:p-6">
             {cameraOpen && (
               <div className="rounded-lg bg-slate-950 p-3 text-white">
                 <video ref={videoRef} autoPlay muted playsInline onLoadedData={() => setCameraReady(true)} className="mx-auto max-h-56 rounded" />
@@ -275,7 +275,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             )}
 
             {/* ===== TOP SECTION: Image + Basic Info ===== */}
-            <div className="flex gap-5">
+            <div className="flex flex-col gap-4 sm:flex-row sm:gap-5">
               {/* Product Image */}
               <div className="flex-shrink-0">
                 <p style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
@@ -375,7 +375,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
                   <div>
                     <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 5, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                       Código / SKU *
@@ -416,7 +416,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
                   <div>
                     <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 5, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                       Unidad de Medida

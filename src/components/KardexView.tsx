@@ -133,7 +133,7 @@ export const KardexView: React.FC<KardexViewProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleExportToExcel}
             disabled={exporting}
@@ -161,7 +161,7 @@ export const KardexView: React.FC<KardexViewProps> = ({
 
       {/* Filters bar */}
       <div
-        className="rounded-xl p-4 flex flex-col sm:flex-row gap-3 items-start sm:items-center"
+        className="flex flex-col items-stretch gap-3 rounded-xl p-3 sm:flex-row sm:items-center sm:p-4"
         style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
       >
         <div className="relative flex-1 min-w-0">

@@ -13,6 +13,7 @@ import {
   ScanLine,
   Eye,
   UserCog,
+  X,
 } from 'lucide-react';
 import { ActiveTab } from '../types';
 
@@ -22,6 +23,8 @@ interface SidebarProps {
   onOpenScanner: () => void;
   onNewProduct: () => void;
   isAdmin?: boolean;
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -30,6 +33,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenScanner,
   onNewProduct,
   isAdmin = false,
+  mobileOpen,
+  onCloseMobile,
 }) => {
   const menuItems = [
     { id: 'dashboard', label: 'Panel de Control', icon: <Home size={16} /> },
@@ -43,13 +48,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside
-      className="flex-shrink-0 flex flex-col no-print h-full select-none"
+      id="inventory-navigation"
+      className={`fixed inset-y-0 left-0 z-[45] h-dvh w-[min(18rem,85vw)] shrink-0 flex-col select-none no-print md:static md:z-auto md:flex md:h-full md:w-[200px] ${mobileOpen ? 'flex' : 'hidden'}`}
       style={{
-        width: 200,
         background: '#192231',
         borderRight: '1px solid #111827',
       }}
     >
+      <div className="flex items-center justify-between border-b border-slate-700 px-4 py-2 md:hidden">
+        <span className="text-sm font-semibold text-slate-100">Menú de inventario</span>
+        <button type="button" aria-label="Cerrar navegación" onClick={onCloseMobile} className="grid size-11 place-items-center rounded-lg text-slate-200"><X size={20} /></button>
+      </div>
       {/* Navigation List */}
       <nav className="flex-1 py-3 px-2 space-y-0.5 overflow-y-auto">
         {visibleMenuItems.map(item => {
@@ -58,7 +67,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id as ActiveTab)}
-              className="w-full flex items-center gap-3 px-3 py-2 rounded text-xs font-medium transition-colors text-left"
+              aria-current={isActive ? 'page' : undefined}
+              className="flex min-h-11 w-full items-center gap-3 rounded px-3 py-2 text-left text-sm font-medium transition-colors md:min-h-0 md:text-xs"
               style={{
                 color: isActive ? '#38bdf8' : '#94a3b8',
                 background: isActive ? '#0f172a' : 'transparent',

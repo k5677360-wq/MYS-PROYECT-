@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   Search,
   Plus,
@@ -52,7 +52,16 @@ export const ProductList: React.FC<ProductListProps> = ({
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [onlyLowStock, setOnlyLowStock] = useState(false);
-  const [view, setView] = useState<'table' | 'grid'>('table');
+  const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 767px)').matches);
+  const [preferredView, setView] = useState<'table' | 'grid'>();
+  const view = preferredView ?? (compact ? 'grid' : 'table');
+
+  useEffect(() => {
+    const screen = window.matchMedia('(max-width: 767px)');
+    const update = () => setCompact(screen.matches);
+    screen.addEventListener('change', update);
+    return () => screen.removeEventListener('change', update);
+  }, []);
 
   const filtered = useMemo(() => {
     return products.filter(p => {
@@ -93,18 +102,18 @@ export const ProductList: React.FC<ProductListProps> = ({
 
       {/* Filters bar */}
       <div
-        className="rounded-xl p-4 flex flex-col sm:flex-row gap-3 items-start sm:items-center"
+        className="flex flex-wrap items-center gap-2 rounded-xl p-3 sm:p-4"
         style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
       >
         {/* Search */}
-        <div className="relative flex-1 min-w-0">
+        <div className="relative w-full min-w-0 md:flex-1">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--text-muted)' }} />
           <input
             type="text"
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Buscar por nombre, código o categoría..."
-            className="w-full pl-9 pr-3 py-2 rounded-lg text-sm transition"
+            className="w-full rounded-lg py-2 pl-9 pr-3 text-base transition sm:text-sm"
             style={{ border: '1px solid var(--border)', background: 'var(--surface-2)', color: 'var(--text-primary)', outline: 'none' }}
           />
         </div>
@@ -113,7 +122,7 @@ export const ProductList: React.FC<ProductListProps> = ({
         <select
           value={selectedCategory}
           onChange={e => setSelectedCategory(e.target.value)}
-          className="rounded-lg px-3 py-2 text-sm transition cursor-pointer"
+          className="min-w-0 max-w-full cursor-pointer rounded-lg px-3 py-2 text-sm transition"
           style={{ border: '1px solid var(--border)', background: 'var(--surface-2)', color: 'var(--text-secondary)', outline: 'none', minWidth: 140 }}
         >
           <option value="">Todas las categorías</option>
@@ -121,7 +130,7 @@ export const ProductList: React.FC<ProductListProps> = ({
         </select>
 
         {/* Low stock toggle */}
-        <button
+        {isAdmin && <button
           onClick={() => setOnlyLowStock(v => !v)}
           className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold transition whitespace-nowrap"
           style={{
@@ -132,7 +141,7 @@ export const ProductList: React.FC<ProductListProps> = ({
         >
           <AlertTriangle size={13} />
           Stock crítico
-        </button>
+        </button>}
 
         {/* View toggle */}
         <div
@@ -140,6 +149,9 @@ export const ProductList: React.FC<ProductListProps> = ({
           style={{ border: '1px solid var(--border)', flexShrink: 0 }}
         >
           <button
+            type="button"
+            aria-label="Vista de tabla"
+            aria-pressed={view === 'table'}
             onClick={() => setView('table')}
             className="p-2 transition-colors"
             style={{ background: view === 'table' ? 'var(--surface-3)' : 'var(--surface-2)', color: view === 'table' ? 'var(--text-primary)' : 'var(--text-muted)' }}
@@ -147,6 +159,9 @@ export const ProductList: React.FC<ProductListProps> = ({
             <ListIcon size={15} />
           </button>
           <button
+            type="button"
+            aria-label="Vista de tarjetas"
+            aria-pressed={view === 'grid'}
             onClick={() => setView('grid')}
             className="p-2 transition-colors"
             style={{ background: view === 'grid' ? 'var(--surface-3)' : 'var(--surface-2)', color: view === 'grid' ? 'var(--text-primary)' : 'var(--text-muted)', borderLeft: '1px solid var(--border)' }}
@@ -371,7 +386,7 @@ export const ProductList: React.FC<ProductListProps> = ({
       ) : (
 
         /* ===== GRID VIEW ===== */
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 sm:gap-4">
           {filtered.map(p => {
             const isLow = typeof p.minStock === 'number' && p.stock <= p.minStock;
             return (
@@ -428,14 +443,14 @@ export const ProductList: React.FC<ProductListProps> = ({
                       S/ {p.sellingPrice.toFixed(2)}
                     </span>
                     <div className="flex items-center gap-1">
-                      <button onClick={() => onQuickAdjustStock(p, -1)} disabled={p.stock <= 0} title="Registrar salida" aria-label={`Registrar salida de ${p.name}`} style={{ color: 'var(--text-muted)' }} className="hover:text-red-500 disabled:opacity-30">
+                      <button onClick={() => onQuickAdjustStock(p, -1)} disabled={p.stock <= 0} title="Registrar salida" aria-label={`Registrar salida de ${p.name}`} style={{ color: 'var(--text-muted)' }} className="grid size-9 place-items-center rounded hover:text-red-500 disabled:opacity-30 md:size-auto">
                         <MinusCircle size={14} />
                       </button>
                       <span style={{ fontSize: 13, fontWeight: 700, color: isLow ? '#dc2626' : 'var(--text-primary)', minWidth: 20, textAlign: 'center' }}>
                         {p.stock}
                       </span>
                       {isAdmin && (
-                        <button onClick={() => onQuickAdjustStock(p, 1)} style={{ color: 'var(--text-muted)' }} className="hover:text-green-600" title="Registrar entrada">
+                        <button onClick={() => onQuickAdjustStock(p, 1)} style={{ color: 'var(--text-muted)' }} className="grid size-9 place-items-center rounded hover:text-green-600 md:size-auto" title="Registrar entrada">
                           <PlusCircle size={14} />
                         </button>
                       )}
@@ -445,16 +460,16 @@ export const ProductList: React.FC<ProductListProps> = ({
                   {/* Action row */}
                   <div className="flex items-center gap-1 pt-1" style={{ borderTop: '1px solid var(--border)' }}>
                     {isAdmin && (
-                      <button onClick={() => onEditProduct(p)} className="flex-1 py-1 rounded text-xs font-semibold transition-colors" style={{ color: 'var(--text-secondary)', background: 'var(--surface-2)' }}>
+                      <button onClick={() => onEditProduct(p)} className="min-h-10 flex-1 rounded py-1 text-xs font-semibold transition-colors md:min-h-0" style={{ color: 'var(--text-secondary)', background: 'var(--surface-2)' }}>
                         Editar
                       </button>
                     )}
                     {isAdmin && (
-                      <button onClick={() => onDeleteProduct(p.id)} className="p-1 rounded transition-colors hover:text-red-500" style={{ color: 'var(--text-muted)' }}>
+                      <button onClick={() => onDeleteProduct(p.id)} aria-label={`Eliminar ${p.name}`} className="grid size-10 place-items-center rounded p-1 transition-colors hover:text-red-500 md:size-auto" style={{ color: 'var(--text-muted)' }}>
                         <Trash2 size={13} />
                       </button>
                     )}
-                    <button onClick={() => onPrintBarcode(p)} className={`p-1 rounded transition-colors ${!isAdmin ? 'flex-1 flex items-center justify-center gap-1 text-xs font-semibold' : ''}`} style={{ color: 'var(--text-muted)', background: !isAdmin ? 'var(--surface-2)' : undefined }}>
+                    <button onClick={() => onPrintBarcode(p)} aria-label={`Imprimir etiqueta de ${p.name}`} className={`inline-flex min-h-10 min-w-10 items-center justify-center rounded p-1 transition-colors md:min-h-0 md:min-w-0 ${!isAdmin ? 'flex-1 gap-1 text-xs font-semibold' : ''}`} style={{ color: 'var(--text-muted)', background: !isAdmin ? 'var(--surface-2)' : undefined }}>
                       <Printer size={13} />
                       {!isAdmin && <span>Etiqueta</span>}
                     </button>

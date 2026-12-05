@@ -202,11 +202,11 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
   return (
     <>
     <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-5xl w-full overflow-hidden border border-slate-200 flex flex-col max-h-[94vh] no-print">
+      <div className="flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl no-print">
         {/* Header (Negro, Rojo y Plata) */}
-        <div className="px-6 py-4 bg-slate-950 text-white flex items-center justify-between border-b border-slate-800">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-slate-950 px-3 py-3 text-white sm:px-6 sm:py-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-red-600 flex items-center justify-center text-white font-black text-sm shadow-md shadow-red-900/50">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-red-600 text-sm font-black text-white shadow-md shadow-red-900/50">
               MYS
             </div>
             <div>
@@ -214,28 +214,29 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                 <h2 className="font-black text-base text-white tracking-tight">
                   Centro de Impresión de Códigos QR & Barras
                 </h2>
-                <span className="bg-slate-800 text-slate-300 text-[10px] font-bold px-2 py-0.5 rounded border border-slate-700">
+                <span className="hidden rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-300 sm:inline">
                   {codeType === 'qr' ? 'Código QR 2D' : 'Código de Barras 1D'}
                 </span>
               </div>
-              <p className="text-xs text-slate-400 font-medium">
+              <p className="hidden text-xs font-medium text-slate-400 sm:block">
                 Selecciona diferentes artículos o un solo lote para imprimir en hojas adhesivas A4
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+            aria-label="Cerrar impresión"
+            className="grid size-9 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-800 hover:text-white"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Top Controls Bar: QR vs Barcode & Single vs Multi */}
-        <div className="bg-slate-100 border-b border-slate-200 px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-100 px-3 py-2 text-xs sm:gap-3 sm:px-6">
           {/* Format Toggle: QR vs Barcode */}
-          <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-300 shadow-xs">
-            <span className="font-bold text-slate-600 px-2">Tipo de Etiqueta:</span>
+          <div className="flex max-w-full flex-wrap items-center gap-1.5 rounded-xl border border-slate-300 bg-white p-1 shadow-xs">
+            <span className="hidden px-2 font-bold text-slate-600 md:inline">Tipo de Etiqueta:</span>
             <button
               onClick={() => setCodeType('qr')}
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold transition ${
@@ -261,8 +262,8 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
           </div>
 
           {/* Mode Toggle: Multi-product selection vs Single product */}
-          <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-300 shadow-xs">
-            <span className="font-bold text-slate-600 px-2">Modo de Selección:</span>
+          <div className="flex max-w-full flex-wrap items-center gap-1.5 rounded-xl border border-slate-300 bg-white p-1 shadow-xs">
+            <span className="hidden px-2 font-bold text-slate-600 md:inline">Modo de Selección:</span>
             <button
               onClick={() => setPrintMode('multi')}
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold transition ${
@@ -289,7 +290,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
         </div>
 
         {/* Content Body: Left Column Selection & Right Column Live Sheet Preview */}
-        <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 overflow-y-auto flex-1">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-3 sm:gap-6 sm:p-6 lg:grid-cols-12">
           {/* Left Selection Column (5 cols on lg) */}
           <div className="lg:col-span-5 space-y-4 lg:border-r lg:border-slate-200 lg:pr-5 flex flex-col justify-between">
             {printMode === 'multi' ? (

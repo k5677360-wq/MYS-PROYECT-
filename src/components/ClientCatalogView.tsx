@@ -79,7 +79,7 @@ export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
       {/* Client Top Header */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-3.5 sm:gap-4 sm:px-6 lg:px-8">
           {/* Brand */}
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl flex items-center justify-center overflow-hidden bg-slate-900">
@@ -97,7 +97,7 @@ export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
                 <span className="font-black text-lg sm:text-xl text-slate-900 tracking-tight">
                   MY<span className="text-red-600">S</span>
                 </span>
-                <span className="bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-200">
+                <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 min-[380px]:inline">
                   Catálogo Oficial
                 </span>
               </div>
@@ -108,7 +108,7 @@ export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
           </div>
 
           {/* Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <button
               onClick={handleShare}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
@@ -127,7 +127,8 @@ export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
               title="Volver al panel administrativo"
             >
               <Lock size={13} />
-              <span>Gestión Almacén</span>
+              <span className="sm:hidden">Acceso</span>
+              <span className="hidden sm:inline">Gestión Almacén</span>
             </button>
           </div>
         </div>
@@ -346,11 +347,11 @@ export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
           onClick={() => setSelectedProductId(null)}
         >
           <div
-            className="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200"
+            className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200 bg-white shadow-2xl"
             onClick={e => e.stopPropagation()}
           >
             {/* Modal Image */}
-            <div className="relative bg-slate-100 h-64 flex items-center justify-center p-6">
+            <div className="relative flex h-44 items-center justify-center bg-slate-100 p-4 sm:h-64 sm:p-6">
               {selectedProduct.image ? (
                 <img
                   src={selectedProduct.image}

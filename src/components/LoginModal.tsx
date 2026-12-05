@@ -36,7 +36,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ needsSetup, onLoginSucce
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="flex min-h-dvh items-center justify-center p-4 pb-20"
       style={{ background: 'rgba(26, 26, 46, 0.85)', backdropFilter: 'blur(4px)' }}
     >
       <div
@@ -49,7 +49,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ needsSetup, onLoginSucce
       >
         {/* Brand Header */}
         <div
-          className="p-6 text-center border-b"
+          className="border-b p-4 text-center sm:p-6"
           style={{
             background: 'var(--sidebar-bg)',
             borderColor: 'rgba(255, 255, 255, 0.08)',
@@ -80,7 +80,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ needsSetup, onLoginSucce
         </div>
 
         {/* Login Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4 p-4 sm:p-6">
           {error && (
             <div
               role="alert"

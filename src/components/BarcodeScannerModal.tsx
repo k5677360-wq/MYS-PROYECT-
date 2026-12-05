@@ -166,11 +166,11 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4"
       style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(3px)' }}
     >
       <div
-        className="w-full rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[92vh]"
+        className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl shadow-xl"
         style={{
           maxWidth: 480,
           background: 'var(--surface)',
@@ -219,7 +219,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
         </div>
 
         {/* Video Area */}
-        <div className="relative bg-black h-56 sm:h-64 flex items-center justify-center overflow-hidden">
+        <div className="relative flex h-[min(14rem,34dvh)] shrink-0 items-center justify-center overflow-hidden bg-black sm:h-64">
           <div id="interactive-barcode-reader" className="w-full h-full object-cover" />
 
           {/* Scanner Box Target */}
