@@ -112,7 +112,8 @@ export const ProductList: React.FC<ProductListProps> = ({
             type="text"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Buscar por nombre, código o categoría..."
+            aria-label="Buscar por nombre, código o categoría"
+            placeholder="Buscar por nombre o código"
             className="w-full rounded-lg py-2 pl-9 pr-3 text-base transition sm:text-sm"
             style={{ border: '1px solid var(--border)', background: 'var(--surface-2)', color: 'var(--text-primary)', outline: 'none' }}
           />

@@ -42,12 +42,12 @@ export const TopNav: React.FC<TopNavProps> = ({
         borderBottom: '1px solid #e5e7eb',
       }}
     >
-      {/* Left: Brand + Dropdown Chevron like Zoho */}
+      {/* Brand and mobile navigation */}
       <div className="flex min-w-0 items-center gap-1 sm:gap-3">
         <button type="button" aria-label="Abrir menú" aria-expanded={mobileMenuOpen} aria-controls="inventory-navigation" onClick={onToggleMobileMenu} className="grid size-11 shrink-0 place-items-center rounded-lg text-slate-700 hover:bg-slate-100 md:hidden">
           <Menu size={21} />
         </button>
-        <div className="flex items-center gap-2 cursor-pointer">
+        <div className="flex shrink-0 items-center gap-2">
           <div
             className="flex items-center justify-center rounded overflow-hidden"
             style={{ width: 30, height: 30 }}
@@ -55,7 +55,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             {logoOk ? (
               <img
                 src="/logo.png"
-                alt="MS Logo"
+                alt=""
                 className="max-h-7 max-w-7 object-contain"
                 onError={() => setLogoOk(false)}
               />
@@ -108,7 +108,7 @@ export const TopNav: React.FC<TopNavProps> = ({
         {/* Client Catalog Button */}
         <button
           onClick={onOpenClientCatalog}
-          className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 shadow-2xs transition hover:bg-emerald-100 sm:min-h-0 sm:px-3"
+          className="hidden min-h-11 min-w-11 items-center justify-center gap-1.5 rounded bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 shadow-2xs transition hover:bg-emerald-100 min-[360px]:inline-flex md:min-h-0 md:min-w-0 md:px-3"
           title="Abrir la subpágina que ven los clientes"
           aria-label="Catálogo Clientes"
         >
@@ -119,7 +119,7 @@ export const TopNav: React.FC<TopNavProps> = ({
         {/* Scanner quick button */}
         <button
           onClick={onOpenScanner}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded px-2.5 py-1 text-xs font-semibold text-white transition md:min-h-0 md:px-3"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded px-2.5 py-1 text-xs font-semibold text-white transition md:min-h-0 md:px-3"
           style={{ background: '#c0392b' }}
         >
           <ScanLine size={15} aria-hidden="true" /> Escanear
