@@ -109,6 +109,10 @@ export const StorageService = {
     await apiRequest(`users/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ active }) });
   },
 
+  async changeUserPassword(id: string, password: string): Promise<void> {
+    await apiRequest(`users/${encodeURIComponent(id)}/password`, { method: 'PATCH', body: JSON.stringify({ password }) });
+  },
+
   generateUniqueBarcode(): string {
     const random = Math.floor(100000000 + Math.random() * 900000000);
     return `775${random}`;

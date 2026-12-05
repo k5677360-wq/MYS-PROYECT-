@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { UserCog, UserPlus, Shield, ShieldCheck, UserX } from 'lucide-react';
+import { KeyRound, UserCog, UserPlus, Shield, ShieldCheck, UserX } from 'lucide-react';
 import { UserRecord } from '../types';
 import { StorageService } from '../services/storage';
 
@@ -11,6 +11,12 @@ export const UsersView: React.FC<{ currentUsername: string }> = ({ currentUserna
   const [role, setRole] = useState<'admin' | 'cajero'>('cajero');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [passwordUser, setPasswordUser] = useState<UserRecord | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [notice, setNotice] = useState('');
 
   const refresh = async () => setUsers(await StorageService.getUsers());
   useEffect(() => { refresh().catch(() => setError('No se pudo cargar la lista de usuarios.')); }, []);
@@ -37,6 +43,36 @@ export const UsersView: React.FC<{ currentUsername: string }> = ({ currentUserna
       await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo actualizar el usuario.');
+    }
+  };
+
+  const openPassword = (user: UserRecord) => {
+    setPasswordUser(user);
+    setNewPassword('');
+    setConfirmPassword('');
+    setPasswordError('');
+    setNotice('');
+  };
+
+  const changePassword = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!passwordUser || passwordSaving) return;
+    if (newPassword !== confirmPassword) {
+      setPasswordError('Las contraseñas no coinciden.');
+      return;
+    }
+    setPasswordSaving(true);
+    setPasswordError('');
+    try {
+      await StorageService.changeUserPassword(passwordUser.id, newPassword);
+      setNotice(`Contraseña actualizada para @${passwordUser.username}.`);
+      setPasswordUser(null);
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (cause) {
+      setPasswordError(cause instanceof Error ? cause.message : 'No se pudo cambiar la contraseña.');
+    } finally {
+      setPasswordSaving(false);
     }
   };
 
@@ -79,6 +115,7 @@ export const UsersView: React.FC<{ currentUsername: string }> = ({ currentUserna
       </form>
 
       {error && <p role="alert" className="rounded-lg px-3 py-2 text-sm text-red-700 bg-red-50">{error}</p>}
+      {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
 
       <div className="rounded-xl overflow-hidden" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
         <div className="px-5 py-4 border-b" style={{ borderColor: 'var(--border)' }}>
@@ -86,7 +123,7 @@ export const UsersView: React.FC<{ currentUsername: string }> = ({ currentUserna
         </div>
         <div className="divide-y" style={{ borderColor: 'var(--border)' }}>
           {users.map(user => (
-            <div key={user.id} className="px-5 py-3 flex items-center gap-3">
+            <div key={user.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
               <span className="p-2 rounded-full" style={{ background: 'var(--surface-3)', color: 'var(--text-secondary)' }}>
                 {user.role === 'admin' ? <ShieldCheck size={16} /> : <Shield size={16} />}
               </span>
@@ -95,6 +132,10 @@ export const UsersView: React.FC<{ currentUsername: string }> = ({ currentUserna
                 <p className="text-xs" style={{ color: 'var(--text-muted)' }}>@{user.username} · {user.role === 'admin' ? 'Administrador' : 'Cajero'}</p>
               </div>
               <span className="text-[10px] font-bold uppercase" style={{ color: user.active ? '#15803d' : '#b91c1c' }}>{user.active ? 'Activo' : 'Desactivado'}</span>
+              <button type="button" onClick={() => openPassword(user)} aria-label={`Cambiar contraseña de ${user.username}`} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold hover:bg-slate-100" style={{ color: 'var(--text-secondary)' }}>
+                <KeyRound size={15} />
+                Cambiar contraseña
+              </button>
               {user.username !== currentUsername && (
                 <button onClick={() => toggleUser(user)} className="p-2 rounded-lg text-xs" title={user.active ? 'Desactivar usuario' : 'Activar usuario'} style={{ color: 'var(--text-muted)', background: 'var(--surface-2)' }}>
                   <UserX size={15} />
@@ -105,6 +146,31 @@ export const UsersView: React.FC<{ currentUsername: string }> = ({ currentUserna
           {users.length === 0 && <p className="px-5 py-8 text-sm text-center" style={{ color: 'var(--text-muted)' }}>No hay usuarios disponibles.</p>}
         </div>
       </div>
+      {passwordUser && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4">
+          <section role="dialog" aria-modal="true" aria-labelledby="change-password-title" className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl">
+            <h2 id="change-password-title" className="font-bold text-slate-900">Cambiar contraseña</h2>
+            <p className="mt-1 text-sm text-slate-600">@{passwordUser.username} · Mínimo 12 caracteres</p>
+            <form onSubmit={changePassword} className="mt-4 space-y-3">
+              <label className="block space-y-1 text-xs font-semibold text-slate-700">
+                Nueva contraseña
+                <input autoFocus required minLength={12} maxLength={128} autoComplete="new-password" type="password" value={newPassword} disabled={passwordSaving} onChange={event => setNewPassword(event.target.value)} className="block w-full rounded-lg border border-slate-300 px-3 py-2 font-normal" />
+              </label>
+              <label className="block space-y-1 text-xs font-semibold text-slate-700">
+                Confirmar contraseña
+                <input required minLength={12} maxLength={128} autoComplete="new-password" type="password" value={confirmPassword} disabled={passwordSaving} onChange={event => setConfirmPassword(event.target.value)} className="block w-full rounded-lg border border-slate-300 px-3 py-2 font-normal" />
+              </label>
+              {passwordError && <p role="alert" className="text-sm text-red-700">{passwordError}</p>}
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" disabled={passwordSaving} onClick={() => setPasswordUser(null)} className="rounded-lg px-3 py-2 text-sm text-slate-700">Cancelar</button>
+                <button type="submit" disabled={passwordSaving} className="rounded-lg bg-red-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60">
+                  {passwordSaving ? 'Guardando…' : 'Guardar contraseña'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </section>
   );
 };

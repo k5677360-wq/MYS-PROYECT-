@@ -31,7 +31,7 @@ interface SessionUser {
   role: 'admin' | 'cajero';
   active: number;
   password_salt?: string;
-  password_hash?: string;
+  password_hash: string;
 }
 
 interface Product {
@@ -208,9 +208,14 @@ async function hmac(value: string, secret: string): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(value)));
 }
 
-async function makeSession(userId: string, secret: string): Promise<string> {
+async function sessionCredential(hash: string, secret: string): Promise<string> {
+  return toBase64Url(await hmac(`session-password:${hash}`, secret));
+}
+
+async function makeSession(user: Pick<SessionUser, 'id' | 'password_hash'>, secret: string): Promise<string> {
   const payload = toBase64Url(new TextEncoder().encode(JSON.stringify({
-    sub: userId,
+    sub: user.id,
+    credential: await sessionCredential(user.password_hash, secret),
     exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS,
   })));
   const signature = toBase64Url(await hmac(payload, secret));
@@ -228,11 +233,12 @@ async function requireUser(request: Request, env: Env): Promise<SessionUser | nu
   if (!constantTimeEqual(signature, expected)) return null;
   try {
     const session = JSON.parse(new TextDecoder().decode(fromBase64Url(payload)));
-    if (typeof session.sub !== 'string' || !Number.isInteger(session.exp) || session.exp <= Date.now() / 1000) return null;
+    if (typeof session.sub !== 'string' || typeof session.credential !== 'string' || !Number.isInteger(session.exp) || session.exp <= Date.now() / 1000) return null;
     const user = await env.DB.prepare(
-      'SELECT id, username, name, role, active FROM users WHERE id = ? LIMIT 1',
+      'SELECT id, username, name, role, active, password_hash FROM users WHERE id = ? LIMIT 1',
     ).bind(session.sub).first<SessionUser>();
     if (!user || user.active !== 1 || (user.role !== 'admin' && user.role !== 'cajero')) return null;
+    if (!constantTimeEqual(session.credential, await sessionCredential(user.password_hash, env.SESSION_SECRET))) return null;
     return user;
   } catch {
     return null;
@@ -256,31 +262,55 @@ async function passwordHash(password: string, salt: string, iterations = PASSWOR
   return toBase64(new Uint8Array(derived));
 }
 
+function validPassword(password: unknown): password is string {
+  return typeof password === 'string' && password.length >= 12 && password.length <= 128;
+}
+
+async function newPasswordCredentials(password: string) {
+  const salt = toBase64(crypto.getRandomValues(new Uint8Array(16)));
+  return { salt, hash: PASSWORD_HASH_PREFIX + await passwordHash(password, salt) };
+}
+
 async function createUser(
   db: D1Database,
   input: Record<string, unknown>,
   roleOverride?: 'admin' | 'cajero',
   onlyWhenEmpty = false,
-): Promise<{ id: string; username: string; name: string; role: 'admin' | 'cajero' }> {
+): Promise<SessionUser> {
   const username = typeof input.username === 'string' ? input.username.trim().toLowerCase() : '';
   const name = typeof input.name === 'string' ? input.name.trim() : '';
-  const password = typeof input.password === 'string' ? input.password : '';
+  const password = input.password;
   const role = roleOverride || input.role;
   if (!/^[a-z0-9._-]{3,32}$/.test(username)) throw new Error('El usuario debe tener 3 a 32 caracteres: letras, números, punto, guion o guion bajo.');
   if (name.length < 2 || name.length > 80) throw new Error('El nombre debe tener entre 2 y 80 caracteres.');
-  if (password.length < 12 || password.length > 128) throw new Error('La contraseña debe tener entre 12 y 128 caracteres.');
+  if (!validPassword(password)) throw new Error('La contraseña debe tener entre 12 y 128 caracteres.');
   if (role !== 'admin' && role !== 'cajero') throw new Error('Rol no válido.');
   const id = crypto.randomUUID();
-  const saltBytes = crypto.getRandomValues(new Uint8Array(16));
-  const salt = toBase64(saltBytes);
-  const hash = PASSWORD_HASH_PREFIX + await passwordHash(password, salt);
+  const { salt, hash } = await newPasswordCredentials(password);
   const statement = onlyWhenEmpty
     ? `INSERT INTO users (id, username, name, role, password_salt, password_hash, active, created_at)
        SELECT ?, ?, ?, ?, ?, ?, 1, ? WHERE NOT EXISTS (SELECT 1 FROM users)`
     : 'INSERT INTO users (id, username, name, role, password_salt, password_hash, active, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)';
   const result = await db.prepare(statement).bind(id, username, name, role, salt, hash, new Date().toISOString()).run();
   if (onlyWhenEmpty && result.meta?.changes !== 1) throw new Error('La configuración inicial ya se completó.');
-  return { id, username, name, role };
+  return { id, username, name, role, active: 1, password_hash: hash };
+}
+
+async function changeUserPassword(request: Request, env: Env, user: SessionUser, targetId: string): Promise<Response> {
+  const body = await readBody(request);
+  if (!validPassword(body?.password)) return error('La contraseña debe tener entre 12 y 128 caracteres.', 400);
+  const target = await env.DB.prepare('SELECT password_hash FROM users WHERE id = ?').bind(targetId)
+    .first<{ password_hash: string }>();
+  if (!target) return error('Usuario no encontrado.', 404);
+  const { salt, hash } = await newPasswordCredentials(body.password);
+  const update = await env.DB.prepare('UPDATE users SET password_salt = ?, password_hash = ? WHERE id = ? AND password_hash = ?')
+    .bind(salt, hash, targetId, target.password_hash).run();
+  if (!update.meta?.changes) return error('La contraseña ya cambió en otra sesión. Vuelve a intentarlo.', 409);
+  if (user.id === targetId) {
+    const token = await makeSession({ id: user.id, password_hash: hash }, env.SESSION_SECRET);
+    return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(request, token) });
+  }
+  return json({ ok: true });
 }
 
 async function productBody(input: Record<string, unknown>, existing?: Product): Promise<Product> {
@@ -397,7 +427,7 @@ async function login(request: Request, env: Env): Promise<Response> {
   const valid = Boolean(user && user.active === 1 && constantTimeEqual(versioned ? PASSWORD_HASH_PREFIX + hash : hash, expected));
   if (!valid || !user) return error('Usuario o contraseña incorrectos.', 401, 'invalid_credentials');
   await env.DB.prepare('DELETE FROM login_attempts WHERE ip_hash = ?').bind(ipDigest).run();
-  const token = await makeSession(user.id, env.SESSION_SECRET);
+  const token = await makeSession(user, env.SESSION_SECRET);
   return json({ user: cleanUser(user) }, 200, { 'Set-Cookie': sessionCookie(request, token) });
 }
 
@@ -415,7 +445,7 @@ async function setup(request: Request, env: Env): Promise<Response> {
   try {
     const secret = await initializeSessionSecret(env);
     const user = await createUser(env.DB, { ...body, role: 'admin' }, 'admin', true);
-    const token = await makeSession(user.id, secret);
+    const token = await makeSession(user, secret);
     return json({ user: { username: user.username, name: user.name, role: user.role } }, 201, { 'Set-Cookie': sessionCookie(request, token) });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : 'No se pudo crear el administrador.';
@@ -710,11 +740,16 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
       if (!body) return error('Datos de usuario no válidos.', 400);
       try {
         const created = await createUser(env.DB, body);
-        return json({ user: created }, 201);
+        return json({ user: { id: created.id, ...cleanUser(created) } }, 201);
       } catch (cause) {
         const message = cause instanceof Error ? cause.message : 'No se pudo crear el usuario.';
         return error(message, message.includes('UNIQUE') ? 409 : 400);
       }
+    }
+    if (route[0] === 'users' && route.length === 3 && route[2] === 'password' && method === 'PATCH') {
+      const denied = requireRole(user, 'admin');
+      if (denied) return denied;
+      return await changeUserPassword(request, env, user, decodeURIComponent(route[1]));
     }
     if (route[0] === 'users' && route.length === 2 && method === 'PATCH') {
       const denied = requireRole(user, 'admin');
