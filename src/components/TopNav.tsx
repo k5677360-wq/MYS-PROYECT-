@@ -41,20 +41,20 @@ export const TopNav: React.FC<TopNavProps> = ({
 
   return (
     <header
-      className="z-30 flex min-h-14 w-full shrink-0 items-center justify-between gap-2 px-2 no-print sm:px-4 md:min-h-[50px]"
+      className="z-30 flex min-h-14 w-full shrink-0 items-center justify-between gap-1 px-1.5 no-print sm:gap-2 sm:px-4 md:min-h-[50px]"
       style={{
         background: '#ffffff',
         borderBottom: '1px solid #e5e7eb',
       }}
     >
       {/* Brand and mobile navigation */}
-      <div className="flex min-w-0 items-center gap-1 sm:gap-3">
-        <button type="button" aria-label="Abrir menú" aria-expanded={mobileMenuOpen} aria-controls="inventory-navigation" onClick={onToggleMobileMenu} className="grid size-11 shrink-0 place-items-center rounded-lg text-slate-700 hover:bg-slate-100 md:hidden">
+      <div className="flex min-w-0 flex-1 items-center gap-0.5 sm:flex-initial sm:gap-3">
+        <button type="button" aria-label="Abrir menú" aria-expanded={mobileMenuOpen} aria-controls="inventory-navigation" onClick={onToggleMobileMenu} className="grid size-10 shrink-0 place-items-center rounded-lg text-slate-700 hover:bg-slate-100 sm:size-11 md:hidden">
           <Menu size={21} />
         </button>
-        <div className="flex min-w-0 shrink items-center gap-2">
+        <div className="flex min-w-0 shrink items-center gap-1.5 sm:gap-2">
           <div
-            className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl"
+            className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg sm:size-11 sm:rounded-xl"
             style={{ background: '#0b0b0d' }}
           >
             {failedLogo !== logo ? (
@@ -74,7 +74,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             )}
           </div>
           <div className="flex min-w-0 items-center gap-1">
-            <span title={businessName} className="truncate" style={{ fontSize: 19, fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
+            <span title={businessName} className="max-w-[clamp(4.5rem,30vw,9rem)] truncate text-[15px] font-extrabold tracking-tight text-slate-900 sm:max-w-none sm:text-[19px]">
               {businessName}
             </span>
             <ChevronDown size={14} className="hidden md:block" style={{ color: '#6b7280' }} />
@@ -109,11 +109,11 @@ export const TopNav: React.FC<TopNavProps> = ({
       </div>
 
       {/* Right: User + Quick Action + Help + Settings */}
-      <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+      <div className="flex shrink-0 items-center gap-0.5 sm:gap-3">
         {/* Client Catalog Button */}
         <button
           onClick={onOpenClientCatalog}
-          className="hidden min-h-11 min-w-11 items-center justify-center gap-1.5 rounded bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 shadow-2xs transition hover:bg-emerald-100 min-[360px]:inline-flex md:min-h-0 md:min-w-0 md:px-3"
+          className="hidden min-h-11 min-w-10 items-center justify-center gap-1.5 rounded bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 shadow-2xs transition hover:bg-emerald-100 min-[360px]:inline-flex md:min-h-0 md:min-w-0 md:px-3"
           title="Abrir la subpágina que ven los clientes"
           aria-label="Catálogo Clientes"
         >
@@ -124,10 +124,10 @@ export const TopNav: React.FC<TopNavProps> = ({
         {/* Scanner quick button */}
         <button
           onClick={onOpenScanner}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded px-2.5 py-1 text-xs font-semibold text-white transition md:min-h-0 md:px-3"
+          className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded px-2 py-1 text-xs font-semibold text-white transition sm:min-h-11 sm:px-2.5 md:min-h-0 md:px-3"
           style={{ background: '#c0392b' }}
         >
-          <ScanLine size={15} aria-hidden="true" /> Escanear
+          <ScanLine size={15} aria-hidden="true" /><span className="hidden sm:inline">Escanear</span>
         </button>
 
         {/* User profile with dropdown */}
@@ -136,7 +136,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             onClick={() => setUserDropdown(!userDropdown)}
             aria-label="Menú de la cuenta"
             aria-expanded={userDropdown}
-            className="flex min-h-11 items-center gap-1 rounded px-1.5 py-1 transition hover:bg-gray-100 sm:gap-2 md:min-h-0"
+            className="flex min-h-10 items-center gap-0.5 rounded px-1 py-1 transition hover:bg-gray-100 sm:min-h-11 sm:gap-2 sm:px-1.5 md:min-h-0"
           >
             <div
               className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white"

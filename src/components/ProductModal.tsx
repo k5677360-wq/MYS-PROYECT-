@@ -4,7 +4,7 @@ import { Product } from '../types';
 import { StorageService, DEFAULT_TAGS, DEFAULT_CATEGORIES } from '../services/storage';
 import { compressImage } from '../services/images';
 import { NumberField, readMoney, readWholeNumber } from './NumberField';
-import { ProductGallery } from './ProductGallery';
+import { ProductGallery, ProductPhotoDialog } from './ProductGallery';
 import { MAX_PRODUCT_PHOTOS, MAX_PRODUCT_PHOTO_DATA, productPhotos } from '../types/productPhotos';
 
 interface ProductModalProps {
@@ -41,6 +41,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   const [showInCatalog, setShowInCatalog] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [photosExpanded, setPhotosExpanded] = useState(false);
   const [imageLoading, setImageLoading] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
@@ -57,6 +58,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
     setImageLoading(false);
     setCameraOpen(false);
     setPhotoIndex(0);
+    setPhotosExpanded(false);
     if (productToEdit) {
       setName(productToEdit.name);
       setCode(productToEdit.code);
@@ -231,6 +233,14 @@ export const ProductModal: React.FC<ProductModalProps> = ({
         className="hidden"
         onChange={handleFileInputChange}
       />
+
+      {photosExpanded && photos.length > 0 && (
+        <ProductPhotoDialog title={`${name || 'Producto'} · Foto ${photoIndex + 1} de ${photos.length}`} onClose={() => setPhotosExpanded(false)}>
+          <div className="p-3 sm:p-5">
+            <ProductGallery photos={photos} name={name || 'Producto'} index={photoIndex} onSelect={setPhotoIndex} />
+          </div>
+        </ProductPhotoDialog>
+      )}
       <input
         ref={cameraInputRef}
         type="file"
@@ -286,9 +296,14 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
             {/* ===== TOP SECTION: Image + Basic Info ===== */}
             <div className="flex flex-col gap-4 sm:flex-row sm:gap-5">
-              <div className="min-w-0 shrink-0 space-y-2 sm:w-60">
+              <div className="min-w-0 shrink-0 space-y-2 sm:w-64">
                 <p className="text-sm font-semibold text-slate-900">Fotos del producto <span className="font-normal text-slate-600">({photos.length}/{MAX_PRODUCT_PHOTOS})</span></p>
                 <ProductGallery photos={photos} name={name || 'Producto'} index={photoIndex} onSelect={setPhotoIndex} compact />
+                {photos.length > 0 && (
+                  <button type="button" onClick={() => setPhotosExpanded(true)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700">
+                    Ver foto completa
+                  </button>
+                )}
                 {photos.length > 0 && (
                   <div className="flex items-center justify-between gap-2">
                     {photoIndex === 0 ? <span className="text-sm font-semibold text-slate-600">Foto de portada</span> : (

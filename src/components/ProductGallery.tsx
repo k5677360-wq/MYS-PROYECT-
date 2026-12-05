@@ -19,7 +19,7 @@ export function ProductGallery({ photos, name, index, onSelect, compact }: Galle
   return (
     <div className="min-w-0">
       <div
-        className={`relative grid touch-pan-y place-items-center overflow-hidden rounded-2xl bg-slate-950 ${compact ? 'h-48' : 'h-[min(72dvh,54rem)] min-h-80'}`}
+        className={`relative grid touch-pan-y place-items-center overflow-hidden rounded-2xl ${compact ? 'h-56 bg-slate-100 sm:h-60' : 'h-[min(68dvh,54rem)] min-h-56 bg-slate-100 sm:min-h-80'}`}
         onKeyDown={event => {
           if (!showControls || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
           event.preventDefault();
