@@ -16,11 +16,17 @@ import {
   Filter,
   Eye,
   EyeOff,
+  Camera,
 } from 'lucide-react';
 import { Product } from '../types';
 import { InventoryExcel } from './InventoryExcel';
 import { ProductGallery, ProductPhotoDialog } from './ProductGallery';
 import { productPhotos } from '../types/productPhotos';
+
+function photoButtonLabel(product: Product) {
+  const count = productPhotos(product).length;
+  return count > 1 ? `Ver ${count} fotos` : 'Ver foto';
+}
 
 interface ProductListProps {
   products: Product[];
@@ -267,7 +273,7 @@ export const ProductList: React.FC<ProductListProps> = ({
             <table className="w-full">
               <thead>
                 <tr style={{ background: 'var(--surface-2)' }}>
-                  {['', 'Producto', 'Categoría', ...(isAdmin ? ['Costo'] : []), 'Venta', 'Stock', 'Etiquetas', ...(isAdmin ? ['Catálogo web'] : []), 'Acciones'].map(h => (
+                  {['Fotos', 'Producto', 'Categoría', ...(isAdmin ? ['Costo'] : []), 'Venta', 'Stock', 'Etiquetas', ...(isAdmin ? ['Catálogo web'] : []), 'Acciones'].map(h => (
                     <th
                       key={h}
                       className="px-4 py-3 text-left"
@@ -291,8 +297,9 @@ export const ProductList: React.FC<ProductListProps> = ({
                       {/* Thumbnail */}
                       <td className="pl-4 py-3 pr-1">
                         {p.image ? (
-                          <button type="button" aria-label={`Ver fotos de ${p.name}`} onClick={() => openPhotos(p)} className="grid size-11 place-items-center rounded-lg">
-                            <img src={p.image} alt="" className="size-9 rounded-lg border border-slate-200 object-cover" />
+                          <button type="button" aria-label={`${photoButtonLabel(p)} de ${p.name}`} onClick={() => openPhotos(p)} className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 p-1.5 pr-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-100">
+                            <img src={p.image} alt="" className="size-8 shrink-0 rounded-md bg-white object-contain" />
+                            {photoButtonLabel(p)}
                           </button>
                         ) : (
                           <div
@@ -449,9 +456,11 @@ export const ProductList: React.FC<ProductListProps> = ({
                   style={{ background: 'var(--surface-3)' }}
                 >
                   {p.image ? (
-                    <button type="button" aria-label={`Ver fotos de ${p.name}`} onClick={() => openPhotos(p)} className="block size-full overflow-hidden">
+                    <button type="button" aria-label={`${photoButtonLabel(p)} de ${p.name}`} onClick={() => openPhotos(p)} className="group block size-full overflow-hidden focus-visible:outline-offset-[-3px]">
                       <img src={p.image} alt="" className="h-full w-full object-contain" />
-                      {(p.additionalImages?.length ?? 0) > 0 && <span className="absolute bottom-2 left-2 rounded-full bg-slate-950/80 px-2 py-1 text-xs font-semibold text-white">{productPhotos(p).length} fotos</span>}
+                      <span className="absolute bottom-2 left-2 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/90 bg-white px-3 text-xs font-semibold text-slate-900 shadow-sm group-hover:bg-slate-100">
+                        <Camera size={14} aria-hidden="true" /> {photoButtonLabel(p)}
+                      </span>
                     </button>
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">
