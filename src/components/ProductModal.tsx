@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useId, useRef } from 'react';
-import { X, AlertCircle, Tag, Plus, Camera, Upload, Trash2, ImageOff } from 'lucide-react';
+import { X, AlertCircle, Tag, Plus, Camera, Upload, Trash2 } from 'lucide-react';
 import { Product } from '../types';
 import { StorageService, DEFAULT_TAGS, DEFAULT_CATEGORIES } from '../services/storage';
 import { compressImage } from '../services/images';
 import { NumberField, readMoney, readWholeNumber } from './NumberField';
+import { ProductGallery } from './ProductGallery';
+import { MAX_PRODUCT_PHOTOS, MAX_PRODUCT_PHOTO_DATA, productPhotos } from '../types/productPhotos';
 
 interface ProductModalProps {
   isOpen: boolean;
@@ -37,7 +39,8 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   const [unit, setUnit] = useState('Unidad');
   const [location, setLocation] = useState('');
   const [showInCatalog, setShowInCatalog] = useState(false);
-  const [image, setImage] = useState<string | undefined>(undefined);
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [photoIndex, setPhotoIndex] = useState(0);
   const [imageLoading, setImageLoading] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
@@ -53,6 +56,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
     imageRequest.current++;
     setImageLoading(false);
     setCameraOpen(false);
+    setPhotoIndex(0);
     if (productToEdit) {
       setName(productToEdit.name);
       setCode(productToEdit.code);
@@ -65,7 +69,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
       setUnit(productToEdit.unit || 'Unidad');
       setLocation(productToEdit.location || '');
       setShowInCatalog(productToEdit.showInCatalog !== false);
-      setImage(productToEdit.image);
+      setPhotos(productPhotos(productToEdit));
     } else {
       setName('');
       setCode(initialCode || StorageService.generateUniqueBarcode());
@@ -78,7 +82,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
       setUnit('Unidad');
       setLocation('');
       setShowInCatalog(false);
-      setImage(undefined);
+      setPhotos([]);
     }
     setError('');
   }, [productToEdit, isOpen, initialCode]);
@@ -102,19 +106,41 @@ export const ProductModal: React.FC<ProductModalProps> = ({
     return () => { closed = true; stream?.getTracks().forEach(track => track.stop()); };
   }, [isOpen, cameraOpen]);
 
-  const handleImageFile = async (file: File) => {
-    if (!file.type.startsWith('image/')) {
-      setError('El archivo debe ser una imagen (JPG, PNG, WEBP).');
+  const appendPhotos = (added: string[]) => {
+    const next = [...photos, ...added];
+    if (next.length > MAX_PRODUCT_PHOTOS) {
+      setError(`Puedes guardar hasta ${MAX_PRODUCT_PHOTOS} fotos por producto.`);
+      return;
+    }
+    if (next.reduce((total, photo) => total + photo.length, 0) > MAX_PRODUCT_PHOTO_DATA) {
+      setError('Estas fotos superan el tamaño permitido. Elige imágenes más ligeras.');
+      return;
+    }
+    setPhotos(next);
+    setPhotoIndex(photos.length);
+  };
+
+  const handleImageFiles = async (files: File[]) => {
+    if (files.length + photos.length > MAX_PRODUCT_PHOTOS) {
+      setError(`Puedes guardar hasta ${MAX_PRODUCT_PHOTOS} fotos por producto.`);
+      return;
+    }
+    if (files.some(file => !file.type.startsWith('image/') || file.size > 15_000_000)) {
+      setError('Elige imágenes JPG, PNG o WebP de hasta 15 MB por archivo.');
       return;
     }
     const request = ++imageRequest.current;
     setError('');
     setImageLoading(true);
     try {
-      const compressed = await compressImage(file);
-      if (request === imageRequest.current) setImage(compressed);
+      const compressed: string[] = [];
+      for (const file of files) {
+        if (request !== imageRequest.current) return;
+        compressed.push(await compressImage(file));
+      }
+      if (request === imageRequest.current) appendPhotos(compressed);
     } catch {
-      if (request === imageRequest.current) setError('No se pudo procesar la imagen. Intenta con otro archivo.');
+      if (request === imageRequest.current) setError('No se pudieron procesar las fotos. Prueba con archivos JPG, PNG o WebP.');
     } finally {
       if (request === imageRequest.current) setImageLoading(false);
     }
@@ -132,13 +158,13 @@ export const ProductModal: React.FC<ProductModalProps> = ({
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
     imageRequest.current++;
     setImageLoading(false);
-    setImage(canvas.toDataURL('image/jpeg', 0.78));
+    appendPhotos([canvas.toDataURL('image/jpeg', 0.78)]);
     setCameraOpen(false);
   };
 
   const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) handleImageFile(file);
+    const files = Array.from(e.target.files ?? []);
+    if (files.length) void handleImageFiles(files);
     e.target.value = '';
   };
 
@@ -176,7 +202,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
     setSaving(true);
     try {
       await onSave(
-        { name: name.trim(), code: code.trim(), category, tags: selectedTags, costPrice, sellingPrice, stock, minStock, unit, location: location.trim(), image, showInCatalog },
+        { name: name.trim(), code: code.trim(), category, tags: selectedTags, costPrice, sellingPrice, stock, minStock, unit, location: location.trim(), image: photos[0], additionalImages: photos.slice(1), showInCatalog },
         productToEdit?.id,
       );
       onClose();
@@ -201,6 +227,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
         ref={fileInputRef}
         type="file"
         accept="image/*"
+        multiple
         className="hidden"
         onChange={handleFileInputChange}
       />
@@ -259,62 +286,32 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
             {/* ===== TOP SECTION: Image + Basic Info ===== */}
             <div className="flex flex-col gap-4 sm:flex-row sm:gap-5">
-              {/* Product Image */}
-              <div className="flex-shrink-0">
-                <p style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Foto del Producto
-                </p>
-                <div
-                  className="relative rounded-xl overflow-hidden flex items-center justify-center"
-                  style={{
-                    width: 120,
-                    height: 120,
-                    background: 'var(--surface-3)',
-                    border: `2px dashed ${image ? 'var(--border)' : 'var(--border)'}`,
-                  }}
-                >
-                  {imageLoading ? (
-                    <div style={{ color: 'var(--text-muted)', fontSize: 11 }}>Procesando...</div>
-                  ) : image ? (
-                    <>
-                      <img
-                        src={image}
-                        alt="Producto"
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setImage(undefined)}
-                        className="absolute top-1 right-1 rounded-full p-1 shadow transition-opacity"
-                        style={{ background: 'rgba(0,0,0,0.6)', color: '#fff' }}
-                        title="Eliminar imagen"
-                      >
-                        <Trash2 size={11} />
-                      </button>
-                    </>
-                  ) : (
-                    <div className="text-center px-2">
-                      <ImageOff size={24} style={{ color: 'var(--text-muted)', margin: '0 auto 4px' }} />
-                      <p style={{ fontSize: 10, color: 'var(--text-muted)' }}>Sin imagen</p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Upload buttons */}
-                <div className="mt-2 flex flex-col gap-1.5">
+              <div className="min-w-0 shrink-0 space-y-2 sm:w-60">
+                <p className="text-sm font-semibold text-slate-900">Fotos del producto <span className="font-normal text-slate-600">({photos.length}/{MAX_PRODUCT_PHOTOS})</span></p>
+                <ProductGallery photos={photos} name={name || 'Producto'} index={photoIndex} onSelect={setPhotoIndex} compact />
+                {photos.length > 0 && (
+                  <div className="flex items-center justify-between gap-2">
+                    {photoIndex === 0 ? <span className="text-sm font-semibold text-slate-600">Foto de portada</span> : (
+                      <button type="button" className="min-h-10 rounded-lg px-2 text-sm font-semibold text-red-700" disabled={imageLoading || cameraOpen || saving} onClick={() => {
+                        setPhotos([photos[photoIndex], ...photos.filter((_, index) => index !== photoIndex)]);
+                        setPhotoIndex(0);
+                      }}>Usar como portada</button>
+                    )}
+                    <button type="button" aria-label="Eliminar foto actual" disabled={imageLoading || cameraOpen || saving} className="grid size-10 place-items-center rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-50" onClick={() => {
+                      setPhotos(photos.filter((_, index) => index !== photoIndex));
+                      setPhotoIndex(Math.max(0, Math.min(photoIndex, photos.length - 2)));
+                    }}><Trash2 size={17} /></button>
+                  </div>
+                )}
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-colors"
-                    style={{
-                      border: '1px solid var(--border)',
-                      background: 'var(--surface-2)',
-                      color: 'var(--text-secondary)',
-                      width: 120,
-                    }}
+                    disabled={photos.length >= MAX_PRODUCT_PHOTOS || imageLoading || cameraOpen || saving}
+                    className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-800 disabled:opacity-50"
                   >
-                    <Upload size={12} />
-                    Subir imagen
+                    <Upload size={14} />
+                    Subir fotos
                   </button>
                   <button
                     type="button"
@@ -323,18 +320,14 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                       if (navigator.mediaDevices) setCameraOpen(true);
                       else cameraInputRef.current?.click();
                     }}
-                    className="flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-colors"
-                    style={{
-                      border: '1px solid rgba(192,57,43,0.3)',
-                      background: 'rgba(192,57,43,0.06)',
-                      color: 'var(--accent)',
-                      width: 120,
-                    }}
+                    disabled={photos.length >= MAX_PRODUCT_PHOTOS || imageLoading || cameraOpen || saving}
+                    className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2 text-xs font-semibold text-red-700 disabled:opacity-50"
                   >
                     <Camera size={12} />
                     Tomar foto
                   </button>
                 </div>
+                {imageLoading && <p role="status" className="text-xs text-slate-600">Preparando fotos…</p>}
               </div>
 
               {/* Name + Code + Category */}

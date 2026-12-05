@@ -60,6 +60,9 @@ try {
     }
     count(product.minStock, `${code}.minStock`);
     if (product.image !== undefined && typeof product.image !== 'string') throw new Error(`Foto inválida para ${code}.`);
+    if (product.additionalImages !== undefined && (!Array.isArray(product.additionalImages) || product.additionalImages.length > 4 || product.additionalImages.some(photo => typeof photo !== 'string' || !photo))) {
+      throw new Error(`Galería inválida para ${code}.`);
+    }
     const stock = count(product.stock, `${code}.stock`);
     const date = timestamp(product.updatedAt, `${code}.updatedAt`);
     addProduct.run(id, code, stock, JSON.stringify(product), date);

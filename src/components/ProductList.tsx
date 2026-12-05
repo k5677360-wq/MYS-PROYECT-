@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { Product } from '../types';
 import { InventoryExcel } from './InventoryExcel';
+import { ProductGallery, ProductPhotoDialog } from './ProductGallery';
+import { productPhotos } from '../types/productPhotos';
 
 interface ProductListProps {
   products: Product[];
@@ -54,12 +56,20 @@ export const ProductList: React.FC<ProductListProps> = ({
   isAdmin = false,
 }) => {
   const [search, setSearch] = useState('');
+  const [photoProductId, setPhotoProductId] = useState<string>();
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const photoProduct = products.find(product => product.id === photoProductId);
   const [selectedCategory, setSelectedCategory] = useState('');
   const [onlyLowStock, setOnlyLowStock] = useState(false);
   const [changingVisibility, setChangingVisibility] = useState<Set<string>>(() => new Set());
   const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 767px)').matches);
   const [preferredView, setView] = useState<'table' | 'grid'>();
   const view = preferredView ?? (compact ? 'grid' : 'table');
+
+  const openPhotos = (product: Product) => {
+    setPhotoIndex(0);
+    setPhotoProductId(product.id);
+  };
 
   useEffect(() => {
     const screen = window.matchMedia('(max-width: 767px)');
@@ -281,11 +291,9 @@ export const ProductList: React.FC<ProductListProps> = ({
                       {/* Thumbnail */}
                       <td className="pl-4 py-3 pr-1">
                         {p.image ? (
-                          <img
-                            src={p.image}
-                            alt={p.name}
-                            style={{ width: 36, height: 36, borderRadius: 7, objectFit: 'cover', border: '1px solid var(--border)', display: 'block' }}
-                          />
+                          <button type="button" aria-label={`Ver fotos de ${p.name}`} onClick={() => openPhotos(p)} className="grid size-11 place-items-center rounded-lg">
+                            <img src={p.image} alt="" className="size-9 rounded-lg border border-slate-200 object-cover" />
+                          </button>
                         ) : (
                           <div
                             style={{ width: 36, height: 36, borderRadius: 7, background: 'var(--surface-3)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
@@ -441,11 +449,10 @@ export const ProductList: React.FC<ProductListProps> = ({
                   style={{ background: 'var(--surface-3)' }}
                 >
                   {p.image ? (
-                    <img
-                      src={p.image}
-                      alt={p.name}
-                      className="h-full w-full object-cover"
-                    />
+                    <button type="button" aria-label={`Ver fotos de ${p.name}`} onClick={() => openPhotos(p)} className="block size-full overflow-hidden">
+                      <img src={p.image} alt="" className="h-full w-full object-contain" />
+                      {(p.additionalImages?.length ?? 0) > 0 && <span className="absolute bottom-2 left-2 rounded-full bg-slate-950/80 px-2 py-1 text-xs font-semibold text-white">{productPhotos(p).length} fotos</span>}
+                    </button>
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">
                       <Package size={32} style={{ color: 'var(--text-muted)' }} />
@@ -521,6 +528,11 @@ export const ProductList: React.FC<ProductListProps> = ({
             );
           })}
         </div>
+      )}
+      {photoProduct && (
+        <ProductPhotoDialog title={photoProduct.name} onClose={() => setPhotoProductId(undefined)}>
+          <div className="p-3 sm:p-6"><ProductGallery photos={productPhotos(photoProduct)} name={photoProduct.name} index={photoIndex} onSelect={setPhotoIndex} /></div>
+        </ProductPhotoDialog>
       )}
     </div>
   );

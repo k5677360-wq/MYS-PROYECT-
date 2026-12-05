@@ -1,5 +1,6 @@
 import { importLimit } from '../../src/types/inventory';
 import { BusinessProfile, businessTextLimits, DEFAULT_BUSINESS, MAX_BUSINESS_LOGO_LENGTH, normalizeWhatsApp } from '../../src/types/business';
+import { MAX_PRODUCT_PHOTOS, MAX_PRODUCT_PHOTO_DATA, productPhotos } from '../../src/types/productPhotos';
 
 interface D1Result<T = unknown> {
   results?: T[];
@@ -53,6 +54,7 @@ interface Product {
   minStock: number;
   unit: string;
   image?: string;
+  additionalImages?: string[];
   location?: string;
   showInCatalog?: boolean;
   updatedAt: string;
@@ -359,6 +361,7 @@ async function productBody(input: Record<string, unknown>, existing?: Product): 
   const unit = text('unit', existing?.unit || 'Unidad');
   const tags = Array.isArray(input.tags) ? input.tags : (existing?.tags || []);
   const image = input.image === undefined ? existing?.image : input.image;
+  const additionalImages = input.additionalImages === undefined ? (existing?.additionalImages ?? []) : input.additionalImages;
   const location = input.location === undefined ? (existing?.location || '') : text('location');
   const costPrice = number('costPrice', existing?.costPrice ?? 0);
   const sellingPrice = number('sellingPrice', existing?.sellingPrice ?? 0);
@@ -375,15 +378,21 @@ async function productBody(input: Record<string, unknown>, existing?: Product): 
     throw new Error('Precios o cantidades no válidos.');
   }
   if (sellingPrice < costPrice) throw new Error('El precio de venta no puede ser menor al costo.');
-  if (typeof image !== 'undefined' && image !== null && (typeof image !== 'string' || image.length > 600_000 || !(/^(https:\/\/|data:image\/(jpeg|png|webp);base64,)/i.test(image) || /^\/demo\/\d{13}\.jpg$/.test(image)))) {
-    throw new Error('La imagen no es válida o excede el límite permitido.');
+  if (!Array.isArray(additionalImages)) throw new Error('La galería de fotos no es válida.');
+  const photos = [...(image === undefined || image === null ? [] : [image]), ...additionalImages];
+  if (photos.length > MAX_PRODUCT_PHOTOS || photos.some(photo => typeof photo !== 'string' || photo.length > 600_000 ||
+    !(/^(https:\/\/|data:image\/(jpeg|png|webp);base64,)/i.test(photo) || /^\/demo\/\d{13}\.jpg$/.test(photo)))) {
+    throw new Error(`Elige hasta ${MAX_PRODUCT_PHOTOS} fotos válidas por producto.`);
   }
+  const gallery = photos as string[];
+  if (gallery.reduce((total, photo) => total + photo.length, 0) > MAX_PRODUCT_PHOTO_DATA) throw new Error('Las fotos son demasiado grandes. Prueba con imágenes más ligeras.');
   if (typeof location !== 'string' || location.length > 120) throw new Error('La ubicación es demasiado larga.');
   if (typeof showInCatalog !== 'boolean') throw new Error('La visibilidad del producto no es válida.');
   return {
     id: existing?.id || crypto.randomUUID(), code, name, category, tags: tags as string[],
     costPrice, sellingPrice, stock, minStock, unit, showInCatalog,
-    ...(typeof image === 'string' ? { image } : {}),
+    ...(gallery.length ? { image: gallery[0] } : {}),
+    ...(gallery.length > 1 ? { additionalImages: gallery.slice(1) } : {}),
     ...(location ? { location } : {}),
     updatedAt: new Date().toISOString(),
   };
@@ -410,6 +419,7 @@ function publicProduct(product: Product) {
     stock: product.stock > 0 ? 1 : 0,
     unit: product.unit,
     ...(product.image ? { image: product.image } : {}),
+    photoCount: productPhotos(product).length,
   };
 }
 
@@ -746,6 +756,11 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
     const revision = Number.isSafeInteger(parsedRevision) ? parsedRevision : -1;
     if (route[0] === 'catalog' && method === 'GET') {
       if (route[1] === 'sync') return await inventorySnapshot(env.DB, revision);
+      if (route[1] === 'photos' && route.length === 3) {
+        const row = await env.DB.prepare(`SELECT data FROM products WHERE id = ? AND ${publicVisibility}`)
+          .bind(decodeURIComponent(route[2])).first<{ data: string }>();
+        return row ? json({ photos: productPhotos(parseProduct(row)) }) : error('Producto no encontrado.', 404);
+      }
       const rows = await env.DB.prepare(`SELECT data FROM products WHERE ${publicVisibility} ${productOrder}`).all<{ data: string }>();
       return json({ products: (rows.results || []).map(parseProduct).map(publicProduct), business: (await getBusinessProfile(env.DB)).business });
     }

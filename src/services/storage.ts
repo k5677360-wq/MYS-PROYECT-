@@ -59,6 +59,11 @@ export const StorageService = {
     return result.products;
   },
 
+  async getPublicProductPhotos(id: string, signal: AbortSignal): Promise<string[]> {
+    const { photos } = await apiRequest<{ photos: string[] }>(`catalog/photos/${encodeURIComponent(id)}`, { signal });
+    return photos;
+  },
+
   async createProduct(product: ProductInput): Promise<Product> {
     const result = await apiRequest<{ product: Product }>('products', {
       method: 'POST', body: JSON.stringify(product),
