@@ -74,7 +74,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             )}
           </div>
           <div className="flex min-w-0 items-center gap-1">
-            <span title={businessName} className="max-w-[clamp(4.5rem,30vw,9rem)] truncate text-[15px] font-extrabold tracking-tight text-slate-900 sm:max-w-none sm:text-[19px]">
+            <span title={businessName} className="max-w-[clamp(5rem,34vw,11rem)] truncate text-[15px] font-extrabold tracking-tight text-slate-900 sm:max-w-none sm:text-[19px]">
               {businessName}
             </span>
             <ChevronDown size={14} className="hidden md:block" style={{ color: '#6b7280' }} />
@@ -113,7 +113,7 @@ export const TopNav: React.FC<TopNavProps> = ({
         {/* Client Catalog Button */}
         <button
           onClick={onOpenClientCatalog}
-          className="hidden min-h-11 min-w-10 items-center justify-center gap-1.5 rounded bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 shadow-2xs transition hover:bg-emerald-100 min-[360px]:inline-flex md:min-h-0 md:min-w-0 md:px-3"
+          className="hidden min-h-11 min-w-10 items-center justify-center gap-1.5 rounded bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 shadow-2xs transition hover:bg-emerald-100 md:inline-flex md:min-h-0 md:min-w-0 md:px-3"
           title="Abrir la subpágina que ven los clientes"
           aria-label="Catálogo Clientes"
         >
@@ -147,7 +147,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             <span className="hidden max-w-32 truncate text-xs font-medium text-gray-700 sm:inline">
               {currentUser.name}
             </span>
-            <ChevronDown size={13} style={{ color: '#6b7280' }} />
+            <ChevronDown size={13} className="hidden sm:block" style={{ color: '#6b7280' }} />
           </button>
 
           {userDropdown && (
