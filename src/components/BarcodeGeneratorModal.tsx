@@ -19,6 +19,7 @@ import {
   Search
 } from 'lucide-react';
 import { Product } from '../types';
+import { NumberField, readWholeNumber } from './NumberField';
 
 interface BarcodeGeneratorModalProps {
   isOpen: boolean;
@@ -48,7 +49,8 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
 
   // Single mode state
   const [singleProductId, setSingleProductId] = useState<string>('');
-  const [singleCopies, setSingleCopies] = useState<number>(12);
+  const [copiesInput, setCopiesInput] = useState('12');
+  const singleCopies = readWholeNumber(copiesInput, 1, 100);
 
   // Layout & printing preferences
   const [columns, setColumns] = useState<number>(3);
@@ -147,7 +149,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
     });
   } else {
     const prod = products.find(p => p.id === singleProductId) || products[0];
-    if (prod) {
+    if (prod && singleCopies !== null) {
       for (let i = 0; i < singleCopies; i++) {
         itemsToPrint.push({ product: prod, copyIndex: i });
       }
@@ -411,7 +413,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                       <button
                         key={qty}
                         type="button"
-                        onClick={() => setSingleCopies(qty)}
+                      onClick={() => setCopiesInput(String(qty))}
                         className={`py-1.5 text-xs font-bold rounded-lg border transition ${
                           singleCopies === qty
                             ? 'bg-red-600 text-white border-red-600 shadow-sm'
@@ -422,15 +424,14 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                       </button>
                     ))}
                   </div>
-                  <input
-                    type="number"
-                    min="1"
-                    max="100"
-                    value={singleCopies}
-                    onChange={e => setSingleCopies(parseInt(e.target.value) || 1)}
-                    className="w-full mt-2 text-xs font-bold px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-center"
+                  <NumberField
+                    aria-label="Cantidad de etiquetas"
+                    value={copiesInput}
+                    onValueChange={setCopiesInput}
+                    className="mt-2 min-h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-center text-base font-bold"
                     placeholder="Cantidad personalizada"
                   />
+                  {copiesInput.trim() && singleCopies === null && <p className="mt-1 text-xs text-red-700">Ingresa entre 1 y 100 etiquetas.</p>}
                 </div>
               </div>
             )}

@@ -14,6 +14,8 @@ import {
   List as ListIcon,
   X,
   Filter,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { Product } from '../types';
 import { InventoryExcel } from './InventoryExcel';
@@ -29,6 +31,7 @@ interface ProductListProps {
   onImported: () => void;
   onEditProduct: (product: Product) => void;
   onDeleteProduct: (productId: string) => void;
+  onSetVisibility: (product: Product, visible: boolean) => Promise<void>;
   onQuickAdjustStock: (product: Product, delta: number) => void;
   onPrintBarcode: (product: Product) => void;
   isAdmin?: boolean;
@@ -45,6 +48,7 @@ export const ProductList: React.FC<ProductListProps> = ({
   onImported,
   onEditProduct,
   onDeleteProduct,
+  onSetVisibility,
   onQuickAdjustStock,
   onPrintBarcode,
   isAdmin = false,
@@ -52,6 +56,7 @@ export const ProductList: React.FC<ProductListProps> = ({
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [onlyLowStock, setOnlyLowStock] = useState(false);
+  const [changingVisibility, setChangingVisibility] = useState<Set<string>>(() => new Set());
   const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 767px)').matches);
   const [preferredView, setView] = useState<'table' | 'grid'>();
   const view = preferredView ?? (compact ? 'grid' : 'table');
@@ -76,6 +81,38 @@ export const ProductList: React.FC<ProductListProps> = ({
       return matchSearch && matchCat && matchLow && matchTag;
     });
   }, [products, search, globalSearch, selectedCategory, onlyLowStock, activeTagFilter]);
+
+  const toggleVisibility = async (product: Product) => {
+    setChangingVisibility(current => new Set(current).add(product.id));
+    try {
+      await onSetVisibility(product, product.showInCatalog === false);
+    } finally {
+      setChangingVisibility(current => {
+        const updated = new Set(current);
+        updated.delete(product.id);
+        return updated;
+      });
+    }
+  };
+
+  const visibilityButton = (product: Product) => {
+    const visible = product.showInCatalog !== false;
+    const Icon = visible ? Eye : EyeOff;
+    return (
+      <button
+        type="button"
+        role="switch"
+        aria-label={`Mostrar ${product.name} en el catálogo de clientes`}
+        aria-checked={visible}
+        disabled={changingVisibility.has(product.id)}
+        onClick={() => { void toggleVisibility(product); }}
+        className={`inline-flex min-h-10 items-center gap-2 self-start whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold disabled:opacity-50 ${visible ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-700'}`}
+      >
+        <Icon size={15} aria-hidden="true" />
+        {visible ? 'Visible en web' : 'Oculto en web'}
+      </button>
+    );
+  };
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -220,7 +257,7 @@ export const ProductList: React.FC<ProductListProps> = ({
             <table className="w-full">
               <thead>
                 <tr style={{ background: 'var(--surface-2)' }}>
-                  {['', 'Producto', 'Categoría', ...(isAdmin ? ['Costo'] : []), 'Venta', 'Stock', 'Etiquetas', 'Acciones'].map(h => (
+                  {['', 'Producto', 'Categoría', ...(isAdmin ? ['Costo'] : []), 'Venta', 'Stock', 'Etiquetas', ...(isAdmin ? ['Catálogo web'] : []), 'Acciones'].map(h => (
                     <th
                       key={h}
                       className="px-4 py-3 text-left"
@@ -343,6 +380,8 @@ export const ProductList: React.FC<ProductListProps> = ({
                         </div>
                       </td>
 
+                      {isAdmin && <td className="px-4 py-3">{visibilityButton(p)}</td>}
+
                       {/* Actions */}
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1">
@@ -457,6 +496,8 @@ export const ProductList: React.FC<ProductListProps> = ({
                       )}
                     </div>
                   </div>
+
+                  {isAdmin && visibilityButton(p)}
 
                   {/* Action row */}
                   <div className="flex items-center gap-1 pt-1" style={{ borderTop: '1px solid var(--border)' }}>

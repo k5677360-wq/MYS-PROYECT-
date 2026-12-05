@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useId, useMemo, useRef } from 'react';
 import { X, Search, ArrowDownLeft, ArrowUpRight, RotateCcw, AlertOctagon, AlertCircle } from 'lucide-react';
 import { Product, MovementType } from '../types';
+import { NumberField, readWholeNumber } from './NumberField';
 
 interface StockMovementModalProps {
   isOpen: boolean;
@@ -24,9 +25,10 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
   const searchId = useId();
   const selectId = useId();
   const resultId = useId();
+  const quantityId = useId();
   const searchRef = useRef<HTMLInputElement>(null);
   const [type, setType] = useState<MovementType>('ENTRADA');
-  const [quantity, setQuantity] = useState<number>(1);
+  const [quantityInput, setQuantityInput] = useState('1');
   const [reason, setReason] = useState<string>('');
   const [error, setError] = useState<string>('');
   const [saving, setSaving] = useState(false);
@@ -35,7 +37,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
     if (!isOpen) return;
     setSelectedProductId(initialProductId ?? '');
     setProductSearch('');
-    setQuantity(1);
+    setQuantityInput('1');
     setReason('');
     setError('');
     searchRef.current?.focus();
@@ -62,8 +64,9 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
       setError('Debes seleccionar un producto válido');
       return;
     }
-    if (quantity <= 0) {
-      setError('La cantidad debe ser mayor a cero');
+    const quantity = readWholeNumber(quantityInput, 1, 100_000);
+    if (quantity === null) {
+      setError('Ingresa una cantidad entera entre 1 y 100 000.');
       return;
     }
     if ((type === 'SALIDA' || type === 'MERMA') && quantity > currentProduct.stock) {
@@ -288,6 +291,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
           {/* Quantity */}
           <div>
             <label
+              htmlFor={quantityId}
               style={{
                 display: 'block',
                 fontSize: 11,
@@ -300,12 +304,11 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
             >
               Cantidad de Unidades
             </label>
-            <input
-              type="number"
-              min="1"
-              value={quantity}
-              onChange={e => setQuantity(parseInt(e.target.value) || 1)}
-              className="w-full text-sm font-bold px-3 py-2 rounded-lg transition"
+            <NumberField
+              id={quantityId}
+              value={quantityInput}
+              onValueChange={setQuantityInput}
+              className="w-full rounded-lg px-3 py-2 text-base font-bold transition"
               style={{
                 border: '1px solid var(--border)',
                 background: 'var(--surface-2)',

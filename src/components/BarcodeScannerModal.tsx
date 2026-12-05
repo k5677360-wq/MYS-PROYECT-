@@ -13,6 +13,7 @@ import {
   PackagePlus
 } from 'lucide-react';
 import { Product } from '../types';
+import { NumberField, readWholeNumber } from './NumberField';
 
 interface BarcodeScannerModalProps {
   isOpen: boolean;
@@ -36,8 +37,9 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
-  const [quantityInput, setQuantityInput] = useState<number>(1);
+  const [quantityInput, setQuantityInput] = useState('1');
   const [working, setWorking] = useState(false);
+  const quantity = readWholeNumber(quantityInput, 1, 100_000);
   const matchedProduct = products.find(product => product.code.toLowerCase() === scannedCode?.toLowerCase());
 
   const html5QrCodeRef = useRef<Html5Qrcode | null>(null);
@@ -118,6 +120,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
     playBeep();
     setScannedCode(cleanCode);
     setFeedbackMessage(null);
+    setQuantityInput('1');
   };
 
   const scanImage = (file: File) => {
@@ -141,7 +144,11 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
       setFeedbackMessage('Solo un administrador puede registrar compras.');
       return;
     }
-    const qty = quantityInput > 0 ? quantityInput : 1;
+    if (quantity === null) {
+      setFeedbackMessage('Ingresa una cantidad entera entre 1 y 100 000.');
+      return;
+    }
+    const qty = quantity;
     setWorking(true);
     try {
       await onRecordStockMovement(
@@ -327,12 +334,11 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                   <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
                     Cantidad:
                   </span>
-                  <input
-                    type="number"
-                    min="1"
+                  <NumberField
+                    aria-label="Cantidad"
                     value={quantityInput}
-                    onChange={e => setQuantityInput(parseInt(e.target.value) || 1)}
-                    className="w-20 px-2 py-1 text-center font-bold text-sm rounded-lg"
+                    onValueChange={setQuantityInput}
+                    className="min-h-10 w-20 rounded-lg px-2 py-1 text-center text-base font-bold"
                     style={{
                       border: '1px solid var(--border)',
                       background: 'var(--surface)',
@@ -342,10 +348,13 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                   />
                 </div>
 
+                {quantityInput.trim() && quantity === null && (
+                  <p className="text-xs text-red-700">Ingresa una cantidad entera entre 1 y 100 000.</p>
+                )}
                 <div className={`grid ${isAdmin ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
                   {isAdmin && <button
                     onClick={() => handleAction('ENTRADA')}
-                    disabled={working}
+                    disabled={working || quantity === null}
                     className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-white transition"
                     style={{ background: '#059669' }}
                   >
@@ -354,7 +363,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                   </button>}
                   <button
                     onClick={() => handleAction('SALIDA')}
-                    disabled={working || quantityInput > matchedProduct.stock}
+                    disabled={working || quantity === null || quantity > matchedProduct.stock}
                     className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-white transition disabled:opacity-40"
                     style={{ background: 'var(--accent)' }}
                   >

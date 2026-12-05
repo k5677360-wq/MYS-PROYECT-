@@ -35,9 +35,8 @@ export function App() {
   const [needsSetup, setNeedsSetup] = useState(false);
   const [authStatusError, setAuthStatusError] = useState('');
   const [sessionNotice, setSessionNotice] = useState('');
-  const [isPublicCatalogMode, setIsPublicCatalogMode] = useState<boolean>(() =>
-    window.location.hash.toLowerCase().includes('catalogo') || new URLSearchParams(window.location.search).has('catalogo'),
-  );
+  const isPublicCatalogMode = /^\/catalogo\/?$/.test(window.location.pathname) ||
+    window.location.hash.toLowerCase().includes('catalogo') || new URLSearchParams(window.location.search).has('catalogo');
   const [publicSnapshot, setPublicSnapshot] = useState<InventorySnapshot>();
   const [privateSnapshot, setPrivateSnapshot] = useState<InventorySnapshot & { account: string }>();
   const [publicCatalogError, setPublicCatalogError] = useState('');
@@ -129,6 +128,7 @@ export function App() {
   }, [account]);
 
   useEffect(() => {
+    if (isPublicCatalogMode) return;
     let cancelled = false;
     (async () => {
       try {
@@ -147,7 +147,7 @@ export function App() {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [isPublicCatalogMode]);
 
   useEffect(() => {
     if (!showCatalog && !account) return;
@@ -253,6 +253,17 @@ export function App() {
     }
   };
 
+  const handleProductVisibility = async (product: Product, visible: boolean) => {
+    if (!isAdmin) return;
+    try {
+      await StorageService.setProductVisibility(product.id, visible);
+      await refreshPrivateData().catch(() => {});
+      showToast(visible ? 'Producto publicado en el catálogo.' : 'Producto oculto del catálogo.');
+    } catch (cause) {
+      showToast(cause instanceof Error ? cause.message : 'No se pudo actualizar la visibilidad.', 'error');
+    }
+  };
+
   const handleRecordStockMovement = async (productId: string, type: MovementType, quantity: number, reason: string) => {
     const input = { productId, type, quantity, reason };
     const rememberPending = (next: MovementInput | undefined) => {
@@ -344,10 +355,7 @@ export function App() {
         categories={publicCategories}
         loading={!publicSnapshot && !publicCatalogError}
         error={publicCatalogError}
-        onBackToAdmin={() => {
-          setIsPublicCatalogMode(false);
-          setActiveTab('dashboard');
-        }}
+        onBackToAdmin={!isPublicCatalogMode && currentUser ? () => setActiveTab('dashboard') : undefined}
       />
     );
   }
@@ -367,12 +375,12 @@ export function App() {
           </div>
         )}
         <div className="fixed bottom-4 left-0 right-0 text-center z-50">
-          <button
-            onClick={() => setIsPublicCatalogMode(true)}
+          <a
+            href="/catalogo"
             className="px-4 py-2 bg-white/90 hover:bg-white text-slate-800 text-xs font-bold rounded-full shadow-lg border border-slate-300 transition"
           >
             Ver catálogo público de productos
-          </button>
+          </a>
         </div>
       </div>
     );
@@ -462,6 +470,7 @@ export function App() {
                 onNewProduct={() => { if (isAdmin) { setProductToEdit(null); setIsProductModalOpen(true); } }}
                 onEditProduct={product => { if (isAdmin) { setProductToEdit(product); setIsProductModalOpen(true); } }}
                 onDeleteProduct={productId => { void handleDeleteProduct(productId); }}
+                onSetVisibility={handleProductVisibility}
                 onQuickAdjustStock={(product, delta) => { void handleQuickAdjustStock(product, delta); }}
                 onPrintBarcode={product => handleOpenPrintBarcode(product)}
                 isAdmin={Boolean(isAdmin)}

@@ -9,7 +9,6 @@ import {
   X,
   Share2,
   Lock,
-  ArrowLeft,
   ShoppingBag,
   ExternalLink,
 } from 'lucide-react';
@@ -20,7 +19,7 @@ interface ClientCatalogViewProps {
   categories: string[];
   loading: boolean;
   error: string;
-  onBackToAdmin: () => void;
+  onBackToAdmin?: () => void;
 }
 
 export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
@@ -55,8 +54,7 @@ export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
   }, [products, search, selectedCategory]);
 
   const handleShare = () => {
-    const catalogUrl = new URL('/', window.location.origin);
-    catalogUrl.searchParams.set('catalogo', '');
+    const catalogUrl = new URL('/catalogo', window.location.origin);
     if (navigator.share) {
       navigator.share({
         title: 'MYS - Catálogo de Productos',
@@ -64,9 +62,10 @@ export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
         url: catalogUrl.href,
       }).catch(() => {});
     } else {
-      navigator.clipboard.writeText(catalogUrl.href);
-      setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 2500);
+      void navigator.clipboard.writeText(catalogUrl.href).then(() => {
+        setCopiedLink(true);
+        setTimeout(() => setCopiedLink(false), 2500);
+      }).catch(() => {});
     }
   };
 
@@ -111,25 +110,24 @@ export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <button
               onClick={handleShare}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-slate-100 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
               title="Compartir enlace de catálogo"
+              aria-label="Compartir enlace de catálogo"
             >
               <Share2 size={14} />
-              <span className="hidden sm:inline">
-                {copiedLink ? '¡Enlace Copiado!' : 'Compartir'}
-              </span>
+              <span>{copiedLink ? 'Enlace copiado' : 'Compartir'}</span>
             </button>
 
-            {/* Back to Inventory Management (Staff only) */}
-            <button
-              onClick={onBackToAdmin}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition shadow-xs"
-              title="Volver al panel administrativo"
-            >
-              <Lock size={13} />
-              <span className="sm:hidden">Acceso</span>
-              <span className="hidden sm:inline">Gestión Almacén</span>
-            </button>
+            {onBackToAdmin && (
+              <button
+                onClick={onBackToAdmin}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white transition hover:bg-slate-800"
+                aria-label="Volver al inventario"
+              >
+                <Lock size={13} aria-hidden="true" />
+                <span>Volver</span>
+              </button>
+            )}
           </div>
         </div>
 

@@ -62,6 +62,12 @@ export const StorageService = {
     await apiRequest(`products/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
 
+  async setProductVisibility(id: string, showInCatalog: boolean): Promise<void> {
+    await apiRequest(`products/${encodeURIComponent(id)}/visibility`, {
+      method: 'PATCH', body: JSON.stringify({ showInCatalog }),
+    });
+  },
+
   async getMovements(): Promise<Movement[]> {
     const result = await apiRequest<{ movements: Movement[] }>('movements');
     return result.movements;

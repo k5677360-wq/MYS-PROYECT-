@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useId, useRef } from 'react';
 import { X, AlertCircle, Tag, Plus, Camera, Upload, Trash2, ImageOff } from 'lucide-react';
 import { Product } from '../types';
 import { StorageService, DEFAULT_TAGS, DEFAULT_CATEGORIES } from '../services/storage';
+import { NumberField, readMoney, readWholeNumber } from './NumberField';
 
 interface ProductModalProps {
   isOpen: boolean;
@@ -56,12 +57,14 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   const [category, setCategory] = useState(categories[0] || DEFAULT_CATEGORIES[0]);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [customTagInput, setCustomTagInput] = useState('');
-  const [costPrice, setCostPrice] = useState<number>(0);
-  const [sellingPrice, setSellingPrice] = useState<number>(0);
-  const [stock, setStock] = useState<number>(0);
-  const [minStock, setMinStock] = useState<number>(3);
+  const priceAndStockId = useId();
+  const [costInput, setCostInput] = useState('0');
+  const [saleInput, setSaleInput] = useState('0');
+  const [stockInput, setStockInput] = useState('0');
+  const [minimumInput, setMinimumInput] = useState('3');
   const [unit, setUnit] = useState('Unidad');
   const [location, setLocation] = useState('');
+  const [showInCatalog, setShowInCatalog] = useState(false);
   const [image, setImage] = useState<string | undefined>(undefined);
   const [imageLoading, setImageLoading] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -83,24 +86,26 @@ export const ProductModal: React.FC<ProductModalProps> = ({
       setCode(productToEdit.code);
       setCategory(productToEdit.category);
       setSelectedTags(productToEdit.tags || []);
-      setCostPrice(productToEdit.costPrice ?? 0);
-      setSellingPrice(productToEdit.sellingPrice);
-      setStock(productToEdit.stock);
-      setMinStock(productToEdit.minStock ?? 0);
+      setCostInput(String(productToEdit.costPrice ?? 0));
+      setSaleInput(String(productToEdit.sellingPrice));
+      setStockInput(String(productToEdit.stock));
+      setMinimumInput(String(productToEdit.minStock ?? 0));
       setUnit(productToEdit.unit || 'Unidad');
       setLocation(productToEdit.location || '');
+      setShowInCatalog(productToEdit.showInCatalog !== false);
       setImage(productToEdit.image);
     } else {
       setName('');
       setCode(initialCode || StorageService.generateUniqueBarcode());
       setCategory(categories[0] || DEFAULT_CATEGORIES[0]);
       setSelectedTags(['Garantía Oficial', 'Nuevo Ingreso']);
-      setCostPrice(0);
-      setSellingPrice(0);
-      setStock(0);
-      setMinStock(3);
+      setCostInput('0');
+      setSaleInput('0');
+      setStockInput('0');
+      setMinimumInput('3');
       setUnit('Unidad');
       setLocation('');
+      setShowInCatalog(false);
       setImage(undefined);
     }
     setError('');
@@ -179,7 +184,9 @@ export const ProductModal: React.FC<ProductModalProps> = ({
     }
   };
 
-  const margin = sellingPrice > 0 && costPrice > 0
+  const costPrice = readMoney(costInput);
+  const sellingPrice = readMoney(saleInput);
+  const margin = sellingPrice !== null && sellingPrice > 0 && costPrice !== null && costPrice > 0
     ? (((sellingPrice - costPrice) / costPrice) * 100).toFixed(1)
     : null;
 
@@ -188,12 +195,16 @@ export const ProductModal: React.FC<ProductModalProps> = ({
     if (saving || imageLoading || cameraOpen) return;
     if (!name.trim()) { setError('El nombre del producto es obligatorio.'); return; }
     if (!code.trim()) { setError('El código SKU no puede estar vacío.'); return; }
+    if (costPrice === null || sellingPrice === null) { setError('Ingresa precios válidos, con hasta dos decimales.'); return; }
     if (sellingPrice < costPrice) { setError('El precio de venta no puede ser menor al costo.'); return; }
+    const stock = readWholeNumber(stockInput);
+    const minStock = readWholeNumber(minimumInput);
+    if (stock === null || minStock === null) { setError('Ingresa cantidades enteras de stock desde cero.'); return; }
     setError('');
     setSaving(true);
     try {
       await onSave(
-        { name: name.trim(), code: code.trim(), category, tags: selectedTags, costPrice, sellingPrice, stock, minStock, unit, location: location.trim(), image },
+        { name: name.trim(), code: code.trim(), category, tags: selectedTags, costPrice, sellingPrice, stock, minStock, unit, location: location.trim(), image, showInCatalog },
         productToEdit?.id,
       );
       onClose();
@@ -469,16 +480,15 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   className="rounded-xl p-4"
                   style={{ background: 'var(--surface-3)', border: '1px solid var(--border)' }}
                 >
-                  <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
+                  <label htmlFor={`${priceAndStockId}-cost`} style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
                     Costo de Compra (S/)
                   </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={costPrice}
-                    onChange={e => setCostPrice(parseFloat(e.target.value) || 0)}
-                    className="w-full rounded-lg px-3 py-2 text-sm font-bold transition"
+                  <NumberField
+                    id={`${priceAndStockId}-cost`}
+                    decimal
+                    value={costInput}
+                    onValueChange={setCostInput}
+                    className="w-full rounded-lg px-3 py-2 text-base font-bold transition"
                     style={{ border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-primary)', outline: 'none' }}
                   />
                 </div>
@@ -486,16 +496,15 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   className="rounded-xl p-4"
                   style={{ background: '#fef2f2', border: '1px solid #fecaca' }}
                 >
-                  <label style={{ fontSize: 11, fontWeight: 600, color: '#991b1b', display: 'block', marginBottom: 6 }}>
+                  <label htmlFor={`${priceAndStockId}-sale`} style={{ fontSize: 11, fontWeight: 600, color: '#991b1b', display: 'block', marginBottom: 6 }}>
                     Precio de Venta (S/)
                   </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={sellingPrice}
-                    onChange={e => setSellingPrice(parseFloat(e.target.value) || 0)}
-                    className="w-full rounded-lg px-3 py-2 text-sm font-bold transition"
+                  <NumberField
+                    id={`${priceAndStockId}-sale`}
+                    decimal
+                    value={saleInput}
+                    onValueChange={setSaleInput}
+                    className="w-full rounded-lg px-3 py-2 text-base font-bold transition"
                     style={{ border: '1px solid #fecaca', background: 'var(--surface)', color: '#991b1b', outline: 'none' }}
                   />
                 </div>
@@ -518,33 +527,44 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               </p>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: 5 }}>
+                  <label htmlFor={`${priceAndStockId}-stock`} style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: 5 }}>
                     Stock Inicial
                   </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={stock}
-                    onChange={e => setStock(parseInt(e.target.value) || 0)}
-                    className="w-full rounded-lg px-3 py-2.5 text-sm font-bold transition"
+                  <NumberField
+                    id={`${priceAndStockId}-stock`}
+                    value={stockInput}
+                    onValueChange={setStockInput}
+                    className="w-full rounded-lg px-3 py-2.5 text-base font-bold transition"
                     style={{ border: '1px solid var(--border)', background: 'var(--surface-2)', color: 'var(--text-primary)', outline: 'none' }}
                   />
                 </div>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: 5 }}>
+                  <label htmlFor={`${priceAndStockId}-minimum`} style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: 5 }}>
                     Stock Mínimo (alerta)
                   </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={minStock}
-                    onChange={e => setMinStock(parseInt(e.target.value) || 0)}
-                    className="w-full rounded-lg px-3 py-2.5 text-sm font-bold transition"
+                  <NumberField
+                    id={`${priceAndStockId}-minimum`}
+                    value={minimumInput}
+                    onValueChange={setMinimumInput}
+                    className="w-full rounded-lg px-3 py-2.5 text-base font-bold transition"
                     style={{ border: '1px solid var(--border)', background: 'var(--surface-2)', color: 'var(--text-primary)', outline: 'none' }}
                   />
                 </div>
               </div>
             </div>
+
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900">
+              <input
+                type="checkbox"
+                checked={showInCatalog}
+                onChange={event => setShowInCatalog(event.target.checked)}
+                className="mt-0.5 size-4 accent-red-700"
+              />
+              <span>
+                <span className="block font-semibold">Mostrar en el catálogo de clientes</span>
+                <span className="mt-0.5 block text-xs text-slate-600">Los clientes podrán ver este producto y su precio de venta.</span>
+              </span>
+            </label>
 
             {/* ===== TAGS ===== */}
             <div>

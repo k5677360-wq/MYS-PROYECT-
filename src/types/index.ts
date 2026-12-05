@@ -11,6 +11,7 @@ export interface Product {
   unit: string; // Unidad (ej: Unidad, Kit, Pack)
   image?: string; // Base64 data URL o URL de la foto del producto
   location?: string; // Ubicación física en almacén (ej: Estante A-2, Vitrina Principal, Gaveta 3)
+  showInCatalog?: boolean;
   updatedAt?: string;
 }
 

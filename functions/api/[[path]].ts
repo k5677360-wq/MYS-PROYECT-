@@ -53,6 +53,7 @@ interface Product {
   unit: string;
   image?: string;
   location?: string;
+  showInCatalog?: boolean;
   updatedAt: string;
 }
 
@@ -362,6 +363,8 @@ async function productBody(input: Record<string, unknown>, existing?: Product): 
   const sellingPrice = number('sellingPrice', existing?.sellingPrice ?? 0);
   const stock = number('stock', existing?.stock ?? 0);
   const minStock = number('minStock', existing?.minStock ?? 0);
+  const showInCatalog = input.showInCatalog === undefined
+    ? Boolean(existing && existing.showInCatalog !== false) : input.showInCatalog;
 
   if (name.length < 2 || name.length > 160) throw new Error('El nombre debe tener entre 2 y 160 caracteres.');
   if (!/^[a-zA-Z0-9._-]{1,64}$/.test(code)) throw new Error('El código solo puede contener letras, números, punto, guion y guion bajo.');
@@ -375,9 +378,10 @@ async function productBody(input: Record<string, unknown>, existing?: Product): 
     throw new Error('La imagen no es válida o excede el límite permitido.');
   }
   if (typeof location !== 'string' || location.length > 120) throw new Error('La ubicación es demasiado larga.');
+  if (typeof showInCatalog !== 'boolean') throw new Error('La visibilidad del producto no es válida.');
   return {
     id: existing?.id || crypto.randomUUID(), code, name, category, tags: tags as string[],
-    costPrice, sellingPrice, stock, minStock, unit,
+    costPrice, sellingPrice, stock, minStock, unit, showInCatalog,
     ...(typeof image === 'string' ? { image } : {}),
     ...(location ? { location } : {}),
     updatedAt: new Date().toISOString(),
@@ -390,7 +394,7 @@ function parseProduct(row: { data: string }): Product {
 
 function productForRole(product: Product, role: 'admin' | 'cajero'): Product {
   if (role === 'admin') return product;
-  const { costPrice: _cost, minStock: _min, ...allowed } = product;
+  const { costPrice: _cost, minStock: _min, showInCatalog: _visibility, ...allowed } = product;
   return allowed as Product;
 }
 
@@ -400,7 +404,7 @@ function publicProduct(product: Product) {
     code: product.code,
     name: product.name,
     category: product.category,
-    tags: product.tags,
+    tags: [],
     sellingPrice: product.sellingPrice,
     stock: product.stock > 0 ? 1 : 0,
     unit: product.unit,
@@ -409,13 +413,14 @@ function publicProduct(product: Product) {
 }
 
 const productOrder = "ORDER BY json_extract(data, '$.name') COLLATE NOCASE";
+const publicVisibility = "COALESCE(json_type(data, '$.showInCatalog'), 'true') = 'true'";
 const movementFields = 'id, product_id AS productId, product_name AS productName, product_code AS productCode, type, quantity, previous_stock AS previousStock, new_stock AS newStock, reason, username AS user, created_at AS date';
 
 async function inventorySnapshot(db: D1Database, knownRevision: number, role?: SessionUser['role']) {
   const changed = 'WHERE (SELECT revision FROM inventory_revision WHERE id = 1) <> ?';
   const queries = [
     db.prepare('SELECT revision FROM inventory_revision WHERE id = 1'),
-    db.prepare(`SELECT data FROM products ${changed} ${productOrder}`).bind(knownRevision),
+      db.prepare(`SELECT data FROM products ${changed}${role ? '' : ` AND ${publicVisibility}`} ${productOrder}`).bind(knownRevision),
   ];
   if (role === 'admin') {
     queries.push(db.prepare(`SELECT ${movementFields} FROM movements ${changed} ORDER BY created_at DESC LIMIT 2000`).bind(knownRevision));
@@ -692,7 +697,7 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
     const revision = Number.isSafeInteger(parsedRevision) ? parsedRevision : -1;
     if (route[0] === 'catalog' && method === 'GET') {
       if (route[1] === 'sync') return await inventorySnapshot(env.DB, revision);
-      const rows = await env.DB.prepare(`SELECT data FROM products ${productOrder}`).all<{ data: string }>();
+      const rows = await env.DB.prepare(`SELECT data FROM products WHERE ${publicVisibility} ${productOrder}`).all<{ data: string }>();
       return json({ products: (rows.results || []).map(parseProduct).map(publicProduct) });
     }
 
@@ -747,6 +752,18 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
       if (denied) return denied;
       const body = await readBody(request);
       return body ? updateProduct(env.DB, decodeURIComponent(route[1]), body, user) : error('Datos de producto no válidos.', 400);
+    }
+    if (route[0] === 'products' && route.length === 3 && route[2] === 'visibility' && method === 'PATCH') {
+      const denied = requireRole(user, 'admin');
+      if (denied) return denied;
+      const body = await readBody(request);
+      if (typeof body?.showInCatalog !== 'boolean') return error('La visibilidad del producto no es válida.', 400);
+      const updatedAt = new Date().toISOString();
+      const updated = await env.DB.prepare(`UPDATE products
+        SET data = json_set(data, '$.showInCatalog', json(?), '$.updatedAt', ?), updated_at = ?
+        WHERE id = ?`)
+        .bind(JSON.stringify(body.showInCatalog), updatedAt, updatedAt, decodeURIComponent(route[1])).run();
+      return updated.meta?.changes ? json({ ok: true }) : error('Producto no encontrado.', 404);
     }
     if (route[0] === 'products' && route.length === 2 && method === 'DELETE') {
       const denied = requireRole(user, 'admin');
