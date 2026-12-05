@@ -78,19 +78,18 @@ export const ProductList: React.FC<ProductListProps> = ({
   }, [products, search, globalSearch, selectedCategory, onlyLowStock, activeTagFilter]);
 
   return (
-    <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="space-y-4 sm:space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)' }}>Catálogo de Productos</h1>
-          <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
-            {products.length} artículos registrados
+          <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Productos</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            {products.length === 1 ? '1 artículo' : `${products.length} artículos`}
           </p>
         </div>
         {isAdmin && (
           <button
             onClick={onNewProduct}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white self-start sm:self-auto"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-white sm:px-4"
             style={{ background: 'var(--accent)' }}
           >
             <Plus size={15} />
@@ -123,7 +122,8 @@ export const ProductList: React.FC<ProductListProps> = ({
         <select
           value={selectedCategory}
           onChange={e => setSelectedCategory(e.target.value)}
-          className="min-w-0 max-w-full cursor-pointer rounded-lg px-3 py-2 text-sm transition"
+          aria-label="Categoría"
+          className="min-h-11 min-w-0 max-w-full grow cursor-pointer rounded-lg px-3 py-2 text-sm transition md:grow-0"
           style={{ border: '1px solid var(--border)', background: 'var(--surface-2)', color: 'var(--text-secondary)', outline: 'none', minWidth: 140 }}
         >
           <option value="">Todas las categorías</option>
@@ -133,7 +133,8 @@ export const ProductList: React.FC<ProductListProps> = ({
         {/* Low stock toggle */}
         {isAdmin && <button
           onClick={() => setOnlyLowStock(v => !v)}
-          className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold transition whitespace-nowrap"
+          aria-pressed={onlyLowStock}
+          className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition"
           style={{
             border: '1px solid var(--border)',
             background: onlyLowStock ? '#fef2f2' : 'var(--surface-2)',
@@ -146,7 +147,7 @@ export const ProductList: React.FC<ProductListProps> = ({
 
         {/* View toggle */}
         <div
-          className="flex rounded-lg overflow-hidden"
+          className="ml-auto flex overflow-hidden rounded-lg md:ml-0"
           style={{ border: '1px solid var(--border)', flexShrink: 0 }}
         >
           <button
@@ -154,7 +155,7 @@ export const ProductList: React.FC<ProductListProps> = ({
             aria-label="Vista de tabla"
             aria-pressed={view === 'table'}
             onClick={() => setView('table')}
-            className="p-2 transition-colors"
+            className="grid size-10 place-items-center transition-colors"
             style={{ background: view === 'table' ? 'var(--surface-3)' : 'var(--surface-2)', color: view === 'table' ? 'var(--text-primary)' : 'var(--text-muted)' }}
           >
             <ListIcon size={15} />
@@ -164,7 +165,7 @@ export const ProductList: React.FC<ProductListProps> = ({
             aria-label="Vista de tarjetas"
             aria-pressed={view === 'grid'}
             onClick={() => setView('grid')}
-            className="p-2 transition-colors"
+            className="grid size-10 place-items-center transition-colors"
             style={{ background: view === 'grid' ? 'var(--surface-3)' : 'var(--surface-2)', color: view === 'grid' ? 'var(--text-primary)' : 'var(--text-muted)', borderLeft: '1px solid var(--border)' }}
           >
             <LayoutGrid size={15} />
@@ -193,9 +194,11 @@ export const ProductList: React.FC<ProductListProps> = ({
       )}
 
       {/* Count */}
-      <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-        Mostrando <strong style={{ color: 'var(--text-secondary)' }}>{filtered.length}</strong> de {products.length} productos
-      </p>
+      {filtered.length !== products.length && (
+        <p role="status" className="text-sm text-slate-600">
+          {filtered.length} de {products.length} productos
+        </p>
+      )}
 
       {filtered.length === 0 ? (
         <div
@@ -204,10 +207,7 @@ export const ProductList: React.FC<ProductListProps> = ({
         >
           <Package size={36} style={{ color: 'var(--text-muted)', margin: '0 auto 10px' }} />
           <p style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-secondary)' }}>Sin resultados</p>
-          <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>Ajusta los filtros o registra un nuevo producto</p>
-          <button onClick={onNewProduct} className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white" style={{ background: 'var(--accent)' }}>
-            <Plus size={14} /> Nuevo Producto
-          </button>
+          <p className="mt-1 text-sm text-slate-600">Ajusta la búsqueda o los filtros.</p>
         </div>
       ) : view === 'table' ? (
 
@@ -297,8 +297,8 @@ export const ProductList: React.FC<ProductListProps> = ({
                           <button
                             onClick={() => onQuickAdjustStock(p, -1)}
                             disabled={p.stock <= 0}
-                            title="Registrar salida"
-                            aria-label={`Registrar salida de ${p.name}`}
+                              title="Registrar venta"
+                              aria-label={`Registrar venta de ${p.name}`}
                             style={{ color: 'var(--text-muted)', padding: 2 }}
                             className="hover:text-red-500 disabled:opacity-30 transition-colors"
                           >
@@ -312,7 +312,7 @@ export const ProductList: React.FC<ProductListProps> = ({
                               onClick={() => onQuickAdjustStock(p, 1)}
                               style={{ color: 'var(--text-muted)', padding: 2 }}
                               className="hover:text-green-600 transition-colors"
-                              title="Registrar entrada"
+                                title="Registrar compra"
                             >
                               <PlusCircle size={15} />
                             </button>
@@ -387,25 +387,25 @@ export const ProductList: React.FC<ProductListProps> = ({
       ) : (
 
         /* ===== GRID VIEW ===== */
-        <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 sm:gap-4">
+        <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 sm:gap-4">
           {filtered.map(p => {
             const isLow = typeof p.minStock === 'number' && p.stock <= p.minStock;
             return (
               <div
                 key={p.id}
-                className="rounded-xl overflow-hidden transition-shadow hover:shadow-md"
+                className="flex min-w-0 flex-col overflow-hidden rounded-xl shadow-sm transition-shadow hover:shadow-md"
                 style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
               >
                 {/* Product image */}
                 <div
-                  className="relative"
-                  style={{ height: 120, background: 'var(--surface-3)', overflow: 'hidden' }}
+                  className="relative h-36 overflow-hidden sm:h-32"
+                  style={{ background: 'var(--surface-3)' }}
                 >
                   {p.image ? (
                     <img
                       src={p.image}
                       alt={p.name}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      className="h-full w-full object-cover"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">
@@ -414,7 +414,7 @@ export const ProductList: React.FC<ProductListProps> = ({
                   )}
                   {isLow && (
                     <div
-                      className="absolute top-2 right-2 px-1.5 py-0.5 rounded text-[9px] font-bold"
+                      className="absolute right-3 top-3 rounded-full px-2 py-1 text-xs font-semibold"
                       style={{ background: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca' }}
                     >
                       {p.stock === 0 ? 'Sin stock' : 'Bajo'}
@@ -423,15 +423,15 @@ export const ProductList: React.FC<ProductListProps> = ({
                 </div>
 
                 {/* Info */}
-                <div className="p-3 space-y-2">
-                  <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.3 }} className="line-clamp-2">
+                <div className="flex flex-1 flex-col gap-2.5 p-3.5">
+                  <p className="line-clamp-2 text-sm font-semibold leading-snug text-slate-900">
                     {p.name}
                   </p>
                   <div className="flex items-center justify-between gap-1 flex-wrap">
-                    <p style={{ fontSize: 10, color: 'var(--text-muted)', fontFamily: 'monospace' }}>{p.code}</p>
+                    <p className="break-all font-mono text-xs text-slate-600">{p.code}</p>
                     {p.location && (
                       <span
-                        className="text-[9px] font-semibold px-1 py-0.2 rounded"
+                        className="break-words rounded-md px-1.5 py-0.5 text-xs font-medium"
                         style={{ background: '#fef3c7', color: '#92400e' }}
                       >
                         📍 {p.location}
@@ -439,19 +439,19 @@ export const ProductList: React.FC<ProductListProps> = ({
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between">
-                    <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-primary)' }}>
+                  <div className="mt-auto flex items-center justify-between gap-2">
+                    <span className="text-lg font-bold tabular-nums text-slate-900">
                       S/ {p.sellingPrice.toFixed(2)}
                     </span>
                     <div className="flex items-center gap-1">
-                      <button onClick={() => onQuickAdjustStock(p, -1)} disabled={p.stock <= 0} title="Registrar salida" aria-label={`Registrar salida de ${p.name}`} style={{ color: 'var(--text-muted)' }} className="grid size-9 place-items-center rounded hover:text-red-500 disabled:opacity-30 md:size-auto">
+                      <button onClick={() => onQuickAdjustStock(p, -1)} disabled={p.stock <= 0} title="Registrar venta" aria-label={`Registrar venta de ${p.name}`} className="grid size-11 place-items-center rounded-lg bg-slate-100 text-slate-700 hover:text-red-700 disabled:opacity-30 md:size-8">
                         <MinusCircle size={14} />
                       </button>
-                      <span style={{ fontSize: 13, fontWeight: 700, color: isLow ? '#dc2626' : 'var(--text-primary)', minWidth: 20, textAlign: 'center' }}>
+                      <span aria-label={`${p.stock} en stock`} className={`min-w-6 text-center text-sm font-bold tabular-nums ${isLow ? 'text-red-700' : 'text-slate-900'}`}>
                         {p.stock}
                       </span>
                       {isAdmin && (
-                        <button onClick={() => onQuickAdjustStock(p, 1)} style={{ color: 'var(--text-muted)' }} className="grid size-9 place-items-center rounded hover:text-green-600 md:size-auto" title="Registrar entrada">
+                        <button onClick={() => onQuickAdjustStock(p, 1)} className="grid size-11 place-items-center rounded-lg bg-slate-100 text-slate-700 hover:text-green-700 md:size-8" title="Registrar compra">
                           <PlusCircle size={14} />
                         </button>
                       )}

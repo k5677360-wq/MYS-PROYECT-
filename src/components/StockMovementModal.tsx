@@ -77,7 +77,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
         currentProduct.id,
         type,
         quantity,
-        reason.trim() || (type === 'ENTRADA' ? 'Ingreso a almacén MYS' : 'Despacho de venta')
+        reason.trim() || (type === 'ENTRADA' ? 'Compra' : type === 'SALIDA' ? 'Venta' : '')
       );
       onClose();
     } catch (cause) {
@@ -122,7 +122,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4 p-4 sm:p-6">
           {error && (
             <div
               className="p-3 rounded-lg text-xs flex items-center gap-2"
@@ -161,7 +161,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
                 aria-controls={selectId}
                 aria-describedby={resultId}
                 disabled={saving}
-                className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 focus:border-red-700 focus:outline-none"
+                className="min-h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-base text-slate-900 focus:border-red-700 focus:outline-none sm:text-sm"
                 onChange={event => {
                   setProductSearch(event.target.value);
                   setSelectedProductId('');
@@ -226,7 +226,8 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
               <button
                 type="button"
                 onClick={() => setType('ENTRADA')}
-                className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition"
+                aria-pressed={type === 'ENTRADA'}
+                className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition"
                 style={{
                   border: type === 'ENTRADA' ? '1px solid #059669' : '1px solid var(--border)',
                   background: type === 'ENTRADA' ? '#ecfdf5' : 'var(--surface-2)',
@@ -234,13 +235,14 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
                 }}
               >
                 <ArrowDownLeft size={14} />
-                Entrada / Compra
+                Compra
               </button>
 
               <button
                 type="button"
                 onClick={() => setType('SALIDA')}
-                className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition"
+                aria-pressed={type === 'SALIDA'}
+                className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition"
                 style={{
                   border: type === 'SALIDA' ? '1px solid #2563eb' : '1px solid var(--border)',
                   background: type === 'SALIDA' ? '#eff6ff' : 'var(--surface-2)',
@@ -248,13 +250,14 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
                 }}
               >
                 <ArrowUpRight size={14} />
-                Salida / Venta
+                Venta
               </button>
 
               <button
                 type="button"
                 onClick={() => setType('AJUSTE')}
-                className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition"
+                aria-pressed={type === 'AJUSTE'}
+                className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition"
                 style={{
                   border: type === 'AJUSTE' ? '1px solid #d97706' : '1px solid var(--border)',
                   background: type === 'AJUSTE' ? '#fffbeb' : 'var(--surface-2)',
@@ -268,7 +271,8 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
               <button
                 type="button"
                 onClick={() => setType('MERMA')}
-                className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition"
+                aria-pressed={type === 'MERMA'}
+                className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition"
                 style={{
                   border: type === 'MERMA' ? '1px solid #dc2626' : '1px solid var(--border)',
                   background: type === 'MERMA' ? '#fef2f2' : 'var(--surface-2)',
@@ -360,7 +364,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
             <button
               type="submit"
               disabled={saving || !currentProduct}
-              className="px-5 py-2 text-xs font-bold rounded-lg text-white transition disabled:opacity-60"
+              className="min-h-11 rounded-lg px-4 text-sm font-bold text-white transition disabled:opacity-60"
               style={{ background: 'var(--accent)' }}
             >
               {saving ? 'Guardando…' : 'Confirmar Movimiento'}

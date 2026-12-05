@@ -138,7 +138,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
   const handleAction = async (type: 'ENTRADA' | 'SALIDA') => {
     if (!matchedProduct || working) return;
     if (type === 'ENTRADA' && !isAdmin) {
-      setFeedbackMessage('Solo un administrador puede registrar entradas.');
+      setFeedbackMessage('Solo un administrador puede registrar compras.');
       return;
     }
     const qty = quantityInput > 0 ? quantityInput : 1;
@@ -148,7 +148,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
         matchedProduct.id,
         type,
         qty,
-        type === 'ENTRADA' ? 'Ingreso por escaneo móvil' : 'Despacho rápido por escaneo'
+        type === 'ENTRADA' ? 'Compra por escaneo' : 'Venta por escaneo'
       );
       setFeedbackMessage(`✓ ${type === 'ENTRADA' ? '+' : '-'}${qty} ${matchedProduct.unit} de "${matchedProduct.name}"`);
     } catch (cause) {
@@ -346,20 +346,20 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                   {isAdmin && <button
                     onClick={() => handleAction('ENTRADA')}
                     disabled={working}
-                    className="flex items-center justify-center gap-1.5 py-2 px-3 text-white font-semibold text-xs rounded-lg transition"
+                    className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-white transition"
                     style={{ background: '#059669' }}
                   >
                     <Plus size={14} />
-                    + Sumar Stock
+                    Compra
                   </button>}
                   <button
                     onClick={() => handleAction('SALIDA')}
                     disabled={working || quantityInput > matchedProduct.stock}
-                    className="flex items-center justify-center gap-1.5 py-2 px-3 text-white font-semibold text-xs rounded-lg disabled:opacity-40 transition"
+                    className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-white transition disabled:opacity-40"
                     style={{ background: 'var(--accent)' }}
                   >
                     <Minus size={14} />
-                    - Restar Venta
+                    Venta
                   </button>
                 </div>
               </div>

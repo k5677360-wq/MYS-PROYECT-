@@ -266,7 +266,7 @@ export function App() {
 
   const handleQuickAdjustStock = async (product: Product, delta: number) => {
     const type: MovementType = delta > 0 ? 'ENTRADA' : 'SALIDA';
-    const reason = delta > 0 ? 'Ajuste rápido (+1)' : 'Despacho rápido (-1)';
+    const reason = delta > 0 ? 'Compra rápida' : 'Venta rápida';
     await handleRecordStockMovement(product.id, type, Math.abs(delta), reason).catch(() => {});
   };
 
@@ -416,7 +416,13 @@ export function App() {
 
         <main className="min-w-0 flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-5" style={{ background: '#f4f5f8' }}>
           <div className="max-w-7xl mx-auto">
-            {activeTab === 'dashboard' && (
+            {!privateData && activeTab !== 'users' && (
+              <p role="status" className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
+                <LoaderCircle size={17} aria-hidden="true" className="motion-safe:animate-spin text-red-700" />
+                Cargando inventario…
+              </p>
+            )}
+            {privateData && activeTab === 'dashboard' && (
               <Dashboard
                 products={products}
                 movements={movements}
@@ -425,7 +431,7 @@ export function App() {
                 isAdmin={Boolean(isAdmin)}
               />
             )}
-            {activeTab === 'products' && (
+            {privateData && activeTab === 'products' && (
               <ProductList
                 products={products}
                 categories={categories}
@@ -442,7 +448,7 @@ export function App() {
                 isAdmin={Boolean(isAdmin)}
               />
             )}
-            {activeTab === 'kardex' && isAdmin && (
+            {privateData && activeTab === 'kardex' && isAdmin && (
               <KardexView
                 movements={movements}
                 onNewMovementClick={() => {
@@ -451,7 +457,7 @@ export function App() {
               />
             )}
             {activeTab === 'users' && isAdmin && <UsersView currentUsername={currentUser.username} />}
-            {activeTab === 'barcodes' && (
+            {privateData && activeTab === 'barcodes' && (
               <BarcodeGeneratorModal isOpen onClose={() => setActiveTab('products')} products={products} initialSelectedProduct={barcodeSelectedProduct} />
             )}
           </div>

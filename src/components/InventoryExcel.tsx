@@ -39,17 +39,17 @@ export function InventoryExcel({ products, onImported }: { products: Product[]; 
       onImported();
     }
   });
-  const button = 'inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50';
+  const button = 'inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 sm:gap-2 sm:px-3 sm:text-sm';
   return (
     <>
-      <div className="flex flex-wrap gap-2">
-        <button className={button} disabled={busy} onClick={() => { void run(() => saveInventoryExcel(products)); }}><Download size={15} /> Descargar inventario</button>
-        <button className={button} disabled={busy} onClick={() => { setRows([]); setIssues([]); setMessage(''); setVisible(true); }}><Upload size={15} /> Importar Excel</button>
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <button className={button} disabled={busy} onClick={() => { void run(() => saveInventoryExcel(products)); }}><Download size={15} className="shrink-0" /> Descargar Excel</button>
+        <button className={button} disabled={busy} onClick={() => { setRows([]); setIssues([]); setMessage(''); setVisible(true); }}><Upload size={15} className="shrink-0" /> Importar Excel</button>
       </div>
       {message && !visible && <p role={failed ? 'alert' : 'status'} className="text-xs text-slate-700">{message}</p>}
       {visible && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4">
-          <section role="dialog" aria-modal="true" aria-labelledby="inventory-import-title" className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-xl bg-white p-5 shadow-xl">
+          <section role="dialog" aria-modal="true" aria-labelledby="inventory-import-title" className="max-h-[calc(100dvh-2rem)] w-full max-w-2xl overflow-auto rounded-xl bg-white p-4 shadow-xl sm:p-5">
             <div className="flex items-center justify-between gap-4">
               <h2 id="inventory-import-title" className="font-bold text-slate-900">Importar inventario desde Excel</h2>
               <button type="button" aria-label="Cerrar importación" disabled={busy} onClick={() => setVisible(false)}><X size={20} /></button>
