@@ -2,6 +2,7 @@ import React, { useState, useEffect, useId, useRef } from 'react';
 import { X, AlertCircle, Tag, Plus, Camera, Upload, Trash2, ImageOff } from 'lucide-react';
 import { Product } from '../types';
 import { StorageService, DEFAULT_TAGS, DEFAULT_CATEGORIES } from '../services/storage';
+import { compressImage } from '../services/images';
 import { NumberField, readMoney, readWholeNumber } from './NumberField';
 
 interface ProductModalProps {
@@ -12,35 +13,6 @@ interface ProductModalProps {
   categories: string[];
   availableTags: string[];
   onSave: (productData: Omit<Product, 'id' | 'updatedAt'>, id?: string) => void | Promise<void>;
-}
-
-/** Compress an image file to max 400×400 and return base64 data URL */
-function compressImage(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = e => {
-      const img = new Image();
-      img.onload = () => {
-        const MAX = 400;
-        let { width, height } = img;
-        if (width > MAX || height > MAX) {
-          if (width > height) { height = Math.round((height / width) * MAX); width = MAX; }
-          else { width = Math.round((width / height) * MAX); height = MAX; }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, width);
-        canvas.height = Math.max(1, height);
-        const ctx = canvas.getContext('2d');
-        if (!ctx) { reject(new Error('No se pudo preparar la imagen.')); return; }
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.78));
-      };
-      img.onerror = reject;
-      img.src = e.target!.result as string;
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
 }
 
 export const ProductModal: React.FC<ProductModalProps> = ({

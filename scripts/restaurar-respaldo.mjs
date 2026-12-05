@@ -1,5 +1,6 @@
 import { openSync, closeSync, readFileSync, readdirSync, unlinkSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { randomUUID } from 'node:crypto';
 
 const [source, target] = process.argv.slice(2);
 if (!source || !target || !target.endsWith('.sqlite')) {
@@ -35,6 +36,14 @@ try {
   const migrations = new URL('../migrations/', import.meta.url);
   for (const file of readdirSync(migrations).filter(name => /^\d+_.*\.sql$/.test(name)).sort()) {
     db.exec(readFileSync(new URL(file, migrations), 'utf8'));
+  }
+  if (backup.business != null) {
+    const fields = ['name', 'catalogTitle', 'description', 'whatsapp', 'address', 'hours', 'logo'];
+    if (fields.some(field => typeof backup.business[field] !== 'string')) throw new Error('La información del negocio no es válida.');
+    string(backup.business.name, 'negocio.name');
+    string(backup.business.catalogTitle, 'negocio.catalogTitle');
+    const business = Object.fromEntries(fields.map(field => [field, backup.business[field]]));
+    db.prepare('INSERT INTO business_profile (id, data, version) VALUES (1, ?, ?)').run(JSON.stringify(business), randomUUID());
   }
   const addProduct = db.prepare('INSERT INTO products (id, code, stock, data, updated_at) VALUES (?, ?, ?, ?, ?)');
   for (const product of backup.products) {

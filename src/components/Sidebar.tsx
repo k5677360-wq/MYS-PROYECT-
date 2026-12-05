@@ -13,6 +13,7 @@ import {
   ScanLine,
   Eye,
   UserCog,
+  Store,
   X,
 } from 'lucide-react';
 import { ActiveTab } from '../types';
@@ -42,7 +43,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'kardex', label: 'Kardex / Movimientos', icon: <History size={16} /> },
     { id: 'barcodes', label: 'Imprimir QR / Barras', icon: <QrCode size={16} /> },
     { id: 'client_catalog', label: 'Catálogo Clientes', icon: <Eye size={16} /> },
-    ...(isAdmin ? [{ id: 'users', label: 'Usuarios', icon: <UserCog size={16} /> }] : []),
+    ...(isAdmin ? [
+      { id: 'users', label: 'Usuarios', icon: <UserCog size={16} /> },
+      { id: 'business', label: 'Información del negocio', icon: <Store size={16} /> },
+    ] : []),
   ];
   const visibleMenuItems = menuItems.filter(item => isAdmin || item.id !== 'kardex');
 

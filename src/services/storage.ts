@@ -1,4 +1,5 @@
 import { Movement, Product, UserRecord } from '../types';
+import { BusinessProfile } from '../types/business';
 import { ApiError, apiRequest } from './api';
 import type { ImportResult, ImportRow } from './inventoryExcel';
 
@@ -20,6 +21,12 @@ export interface InventorySnapshot {
   revision: number;
   products?: Product[];
   movements?: Movement[];
+  business?: BusinessProfile | null;
+}
+
+interface BusinessRecord {
+  business: BusinessProfile | null;
+  version: string | null;
 }
 
 export const StorageService = {
@@ -30,8 +37,16 @@ export const StorageService = {
     return apiRequest(`${publicCatalog ? 'catalog' : 'inventory'}/sync?revision=${revision}`, { signal });
   },
 
-  getBackup(signal?: AbortSignal): Promise<{ version: number; exportedAt: string; products: Product[]; movements: Movement[] }> {
+  getBackup(signal?: AbortSignal): Promise<{ version: number; exportedAt: string; products: Product[]; movements: Movement[]; business?: BusinessProfile | null }> {
     return apiRequest('inventory/backup', { signal });
+  },
+
+  getBusiness(signal?: AbortSignal): Promise<BusinessRecord> {
+    return apiRequest('business', { signal });
+  },
+
+  saveBusiness(business: BusinessProfile, version: string | null): Promise<BusinessRecord> {
+    return apiRequest('business', { method: 'PUT', body: JSON.stringify({ ...business, version }) });
   },
 
   async getProducts(): Promise<Product[]> {

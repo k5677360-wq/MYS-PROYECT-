@@ -44,7 +44,7 @@ export interface UserRecord extends Pick<UserSession, 'username' | 'role' | 'nam
   createdAt: string;
 }
 
-export type ActiveTab = 'dashboard' | 'products' | 'kardex' | 'barcodes' | 'client_catalog' | 'users';
+export type ActiveTab = 'dashboard' | 'products' | 'kardex' | 'barcodes' | 'client_catalog' | 'users' | 'business';
 
 export interface PrintItem {
   productId: string;

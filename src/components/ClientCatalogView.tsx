@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   Search,
   MessageCircle,
@@ -10,12 +10,14 @@ import {
   Share2,
   Lock,
   ShoppingBag,
-  ExternalLink,
 } from 'lucide-react';
 import { Product } from '../types';
+import { BusinessProfile, DEFAULT_BUSINESS } from '../types/business';
+import { businessForCatalog, whatsAppLink } from '../services/business';
 
 interface ClientCatalogViewProps {
   products: Product[];
+  savedBusiness?: BusinessProfile | null;
   categories: string[];
   loading: boolean;
   error: string;
@@ -24,6 +26,7 @@ interface ClientCatalogViewProps {
 
 export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
   products,
+  savedBusiness,
   categories,
   loading,
   error,
@@ -35,9 +38,15 @@ export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
   const selectedProduct = products.find(product => product.id === selectedProductId);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  const contact = String(import.meta.env.VITE_WHATSAPP_NUMBER ?? '').trim();
-  const hasContact = /^[1-9]\d{7,14}$/.test(contact);
-  const whatsappUrl = (message: string) => `https://wa.me/${contact}?text=${encodeURIComponent(message)}`;
+  const business = businessForCatalog(savedBusiness);
+  const logo = business.logo || (business.name === DEFAULT_BUSINESS.name ? '/logo.png' : '');
+  const initials = business.name.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
+
+  useEffect(() => {
+    const previousTitle = document.title;
+    document.title = `${business.name} | Catálogo`;
+    return () => { document.title = previousTitle; };
+  }, [business.name]);
 
   const filtered = useMemo(() => {
     return products.filter(p => {
@@ -57,8 +66,7 @@ export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
     const catalogUrl = new URL('/catalogo', window.location.origin);
     if (navigator.share) {
       navigator.share({
-        title: 'MYS - Catálogo de Productos',
-        text: 'Mira los productos y disponibilidad en tiempo real en MYS:',
+        title: `${business.name} | Catálogo`,
         url: catalogUrl.href,
       }).catch(() => {});
     } else {
@@ -70,8 +78,9 @@ export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
   };
 
   const getWhatsAppLink = (product: Product) => {
-    const message = `Hola MYS, vi en su catálogo el producto *${product.name}* (Código: ${product.code}) por S/ ${product.sellingPrice.toFixed(2)}. ¿Aún tienen stock disponible en tienda?`;
-    return whatsappUrl(message);
+    const item = `${product.name} (SKU: ${product.code}) por S/ ${product.sellingPrice.toFixed(2)}`;
+    const inquiry = product.stock > 0 ? `Quiero comprar ${item}.` : `¿Cuándo volverá a estar disponible ${item}?`;
+    return whatsAppLink(business.whatsapp, `Hola, ${business.name}. ${inquiry}`);
   };
 
   return (
@@ -80,30 +89,11 @@ export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-3.5 sm:gap-4 sm:px-6 lg:px-8">
           {/* Brand */}
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center overflow-hidden bg-slate-900">
-              <img
-                src="/logo.png"
-                alt="MS Logo"
-                className="max-h-7 max-w-7 object-contain"
-                onError={e => {
-                  (e.target as HTMLElement).style.display = 'none';
-                }}
-              />
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div aria-hidden="true" className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100 text-sm font-bold text-slate-800">
+              {logo ? <img src={logo} alt="" className="size-full object-contain p-1" /> : initials}
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-black text-lg sm:text-xl text-slate-900 tracking-tight">
-                  MY<span className="text-red-600">S</span>
-                </span>
-                <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 min-[380px]:inline">
-                  Catálogo Oficial
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500 hidden sm:block">
-                Tablets, Laptops, Cámaras, Trípodes & Relojes con Garantía
-              </p>
-            </div>
+            <span className="truncate text-lg font-bold tracking-tight text-slate-900 sm:text-xl" title={business.name}>{business.name}</span>
           </div>
 
           {/* Actions */}
@@ -164,22 +154,16 @@ export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
         {/* Banner Notice */}
         <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 text-white rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-slate-800">
           <div>
-            <span className="text-red-400 text-xs font-bold uppercase tracking-wider block mb-1">
-              • Stock Actualizado en Tiempo Real
-            </span>
-            <h1 className="text-lg sm:text-xl font-extrabold text-white">
-              Vitrina de Productos Disponibles en Tienda
+            <h1 className="break-words text-lg font-extrabold text-white sm:text-xl">
+              {business.catalogTitle}
             </h1>
-            <p className="text-xs text-slate-300 mt-1">
-              Consulta precios y disponibilidad en tienda.
-              {hasContact && ' Contáctanos por WhatsApp para separar tu pedido.'}
-            </p>
+            {business.description && <p className="mt-1 whitespace-pre-line break-words text-sm text-slate-300">{business.description}</p>}
           </div>
-          {hasContact && <a
-            href={whatsappUrl('Hola MYS, deseo hacer una consulta sobre sus productos.')}
+          {business.whatsapp && <a
+            href={whatsAppLink(business.whatsapp, `Hola, ${business.name}. Quisiera hacer una consulta sobre sus productos.`)}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md transition active:scale-95 whitespace-nowrap"
+            className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800"
           >
             <MessageCircle size={15} />
             Contactar por WhatsApp
@@ -255,7 +239,7 @@ export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
                       />
                     ) : (
                       <div className="w-16 h-16 rounded-xl bg-slate-200 flex items-center justify-center text-slate-400 font-bold text-xs">
-                        MYS
+                        {initials}
                       </div>
                     )}
 
@@ -309,7 +293,7 @@ export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
                     </div>
 
                     {/* Price & WhatsApp CTA */}
-                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <div className="grid gap-2 border-t border-slate-100 pt-2">
                       <div>
                         <span className="text-[10px] font-semibold text-slate-400 uppercase block">
                           Precio Oficial
@@ -319,15 +303,15 @@ export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
                         </span>
                       </div>
 
-                      {hasContact && <a
+                      {business.whatsapp && <a
                         href={getWhatsAppLink(product)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition active:scale-95"
-                        title="Consultar por WhatsApp"
+                        className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 text-center text-sm font-semibold ${inStock ? 'bg-emerald-700 text-white hover:bg-emerald-800' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'}`}
+                        aria-label={`${inStock ? 'Comprar' : 'Consultar disponibilidad de'} ${product.name} por WhatsApp`}
                       >
                         <MessageCircle size={14} />
-                        <span>Consultar</span>
+                        <span>{inStock ? 'Comprar por WhatsApp' : 'Consultar disponibilidad'}</span>
                       </a>}
                     </div>
                   </div>
@@ -357,7 +341,7 @@ export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
                   className="w-full h-full object-contain"
                 />
               ) : (
-                <div className="text-slate-400 font-bold text-sm">MYS</div>
+                <div className="text-slate-400 font-bold text-sm">{initials}</div>
               )}
               <button
                 onClick={() => setSelectedProductId(null)}
@@ -427,14 +411,14 @@ export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
               </div>
 
               {/* WhatsApp Button */}
-              {hasContact && <a
+              {business.whatsapp && <a
                 href={getWhatsAppLink(selectedProduct)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full flex items-center justify-center gap-2 py-3.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black text-sm rounded-2xl shadow-lg shadow-emerald-900/20 transition"
+                className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold ${selectedProduct.stock > 0 ? 'bg-emerald-700 text-white hover:bg-emerald-800' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'}`}
               >
                 <MessageCircle size={18} />
-                <span>Pedir o Consultar por WhatsApp</span>
+                <span>{selectedProduct.stock > 0 ? 'Comprar por WhatsApp' : 'Consultar disponibilidad por WhatsApp'}</span>
               </a>}
             </div>
           </div>
@@ -442,9 +426,10 @@ export const ClientCatalogView: React.FC<ClientCatalogViewProps> = ({
       )}
 
       {/* Client Footer */}
-      <footer className="bg-white border-t border-slate-200 py-6 text-center text-xs text-slate-500">
-        <p className="font-semibold text-slate-700">MYS • Control y Venta de Artículos Tecnológicos</p>
-        <p className="mt-1">Precios y stock sujetos a disponibilidad en tienda física.</p>
+      <footer className="space-y-1 border-t border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-600">
+        <p className="break-words font-semibold text-slate-800">{business.name}</p>
+        {business.address && <p className="break-words">{business.address}</p>}
+        {business.hours && <p className="break-words">{business.hours}</p>}
       </footer>
     </div>
   );

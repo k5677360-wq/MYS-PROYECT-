@@ -11,6 +11,7 @@ import { StockMovementModal } from './components/StockMovementModal';
 import { LoginModal } from './components/LoginModal';
 import { ClientCatalogView } from './components/ClientCatalogView';
 import { UsersView } from './components/UsersView';
+import { BusinessView } from './components/BusinessView';
 import { StorageService, DEFAULT_CATEGORIES, DEFAULT_TAGS, InventorySnapshot, MovementInput } from './services/storage';
 import { AuthService } from './services/auth';
 import { useSessionActivity } from './services/useSessionActivity';
@@ -182,7 +183,7 @@ export function App() {
 
   useEffect(() => {
     if (!currentUser || currentUser.role === 'admin') return;
-    if (activeTab === 'kardex' || activeTab === 'users') setActiveTab('dashboard');
+    if (activeTab === 'kardex' || activeTab === 'users' || activeTab === 'business') setActiveTab('dashboard');
   }, [activeTab, currentUser]);
 
   const isAdmin = currentUser?.role === 'admin';
@@ -352,6 +353,7 @@ export function App() {
     return (
       <ClientCatalogView
         products={publicProducts}
+        savedBusiness={publicSnapshot?.business}
         categories={publicCategories}
         loading={!publicSnapshot && !publicCatalogError}
         error={publicCatalogError}
@@ -443,7 +445,7 @@ export function App() {
 
         <main className="min-w-0 flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-5" style={{ background: '#f4f5f8' }}>
           <div className="max-w-7xl mx-auto">
-            {!privateData && activeTab !== 'users' && (
+            {!privateData && activeTab !== 'users' && activeTab !== 'business' && (
               <p role="status" className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
                 <LoaderCircle size={17} aria-hidden="true" className="motion-safe:animate-spin text-red-700" />
                 Cargando inventario…
@@ -485,6 +487,7 @@ export function App() {
               />
             )}
             {activeTab === 'users' && isAdmin && <UsersView currentUsername={currentUser.username} />}
+            {activeTab === 'business' && isAdmin && <BusinessView />}
             {privateData && activeTab === 'barcodes' && (
               <BarcodeGeneratorModal isOpen onClose={() => setActiveTab('products')} products={products} initialSelectedProduct={barcodeSelectedProduct} />
             )}

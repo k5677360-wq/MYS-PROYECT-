@@ -1,4 +1,5 @@
 import { importLimit } from '../../src/types/inventory';
+import { BusinessProfile, businessTextLimits, DEFAULT_BUSINESS, MAX_BUSINESS_LOGO_LENGTH, normalizeWhatsApp } from '../../src/types/business';
 
 interface D1Result<T = unknown> {
   results?: T[];
@@ -416,6 +417,53 @@ const productOrder = "ORDER BY json_extract(data, '$.name') COLLATE NOCASE";
 const publicVisibility = "COALESCE(json_type(data, '$.showInCatalog'), 'true') = 'true'";
 const movementFields = 'id, product_id AS productId, product_name AS productName, product_code AS productCode, type, quantity, previous_stock AS previousStock, new_stock AS newStock, reason, username AS user, created_at AS date';
 
+async function getBusinessProfile(db: D1Database): Promise<{ business: BusinessProfile | null; version: string | null }> {
+  const table = await db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'business_profile'").first();
+  if (!table) return { business: null, version: null };
+  const row = await db.prepare('SELECT data, version FROM business_profile WHERE id = 1').first<{ data: string; version: string }>();
+  return row ? { business: JSON.parse(row.data) as BusinessProfile, version: row.version } : { business: null, version: null };
+}
+
+async function saveBusinessProfile(request: Request, db: D1Database): Promise<Response> {
+  const body = await readBody(request);
+  const version = body?.version;
+  if (!body || (version !== null && (typeof version !== 'string' || version.length !== 36))) {
+    return error('No se pudo identificar la versión de los datos del negocio.', 400);
+  }
+  const business = { ...DEFAULT_BUSINESS };
+  for (const field of Object.keys(businessTextLimits) as Array<keyof typeof businessTextLimits>) {
+    const value = body[field];
+    if (typeof value !== 'string' || value.trim().length > businessTextLimits[field]) {
+      return error('Revisa la longitud de los datos del negocio.', 400);
+    }
+    business[field] = value.trim();
+  }
+  if (!business.name || !business.catalogTitle) return error('Escribe el nombre del negocio y el título del catálogo.', 400);
+  const whatsapp = typeof body.whatsapp === 'string' ? normalizeWhatsApp(body.whatsapp) : null;
+  if (whatsapp === null) return error('Ingresa un número de WhatsApp con código de país.', 400);
+  business.whatsapp = whatsapp;
+  const logo = body.logo;
+  if (typeof logo !== 'string' || logo.length > MAX_BUSINESS_LOGO_LENGTH ||
+    (logo && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(logo))) {
+    return error('El logo debe ser una imagen JPG, PNG o WebP dentro del tamaño permitido.', 400);
+  }
+  business.logo = logo;
+
+  const nextVersion = crypto.randomUUID();
+  const [, update] = await db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS business_profile (
+      id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL, version TEXT NOT NULL
+    )`),
+    db.prepare(`INSERT INTO business_profile (id, data, version) VALUES (1, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET data = excluded.data, version = excluded.version
+      WHERE business_profile.version = ?`).bind(JSON.stringify(business), nextVersion, version),
+    db.prepare('UPDATE inventory_revision SET revision = revision + 1 WHERE id = 1 AND EXISTS (SELECT 1 FROM business_profile WHERE version = ?)')
+      .bind(nextVersion),
+  ]);
+  if (!update.meta?.changes) return error('Alguien guardó cambios antes que tú. Abre de nuevo Información del negocio para verlos.', 409);
+  return json({ business, version: nextVersion });
+}
+
 async function inventorySnapshot(db: D1Database, knownRevision: number, role?: SessionUser['role']) {
   const changed = 'WHERE (SELECT revision FROM inventory_revision WHERE id = 1) <> ?';
   const queries = [
@@ -432,6 +480,7 @@ async function inventorySnapshot(db: D1Database, knownRevision: number, role?: S
   return json({
     revision,
     products: role ? parsed.map(product => productForRole(product, role)) : parsed.map(publicProduct),
+    ...(!role ? { business: (await getBusinessProfile(db)).business } : {}),
     ...(movements ? { movements: movements.results || [] } : {}),
   });
 }
@@ -698,7 +747,7 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
     if (route[0] === 'catalog' && method === 'GET') {
       if (route[1] === 'sync') return await inventorySnapshot(env.DB, revision);
       const rows = await env.DB.prepare(`SELECT data FROM products WHERE ${publicVisibility} ${productOrder}`).all<{ data: string }>();
-      return json({ products: (rows.results || []).map(parseProduct).map(publicProduct) });
+      return json({ products: (rows.results || []).map(parseProduct).map(publicProduct), business: (await getBusinessProfile(env.DB)).business });
     }
 
     const session = await getSession(request, env);
@@ -710,6 +759,11 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
     }
     if (route[0] === 'auth' && route[1] === 'activity' && route.length === 2 && method === 'POST') {
       return await recordSessionActivity(request, env, session);
+    }
+    if (route[0] === 'business' && route.length === 1 && (method === 'GET' || method === 'PUT')) {
+      const denied = requireRole(user, 'admin');
+      if (denied) return denied;
+      return method === 'GET' ? json(await getBusinessProfile(env.DB)) : await saveBusinessProfile(request, env.DB);
     }
 
     if (route[0] === 'inventory' && route[1] === 'sync' && method === 'GET') {
@@ -728,6 +782,7 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
         exportedAt: new Date().toISOString(),
         products: (products.results as { data: string }[] || []).map(parseProduct),
         movements: movements.results || [],
+        business: (await getBusinessProfile(env.DB)).business,
       });
     }
 
