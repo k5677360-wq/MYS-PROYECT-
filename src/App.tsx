@@ -17,6 +17,7 @@ import { AuthService } from './services/auth';
 import { useSessionActivity } from './services/useSessionActivity';
 import { ApiError } from './services/api';
 import { Product, Movement, ActiveTab, UserSession, MovementType } from './types';
+import { BusinessProfile, DEFAULT_BUSINESS } from './types/business';
 import { CheckCircle2, AlertCircle, Info, LoaderCircle } from 'lucide-react';
 
 interface Toast {
@@ -39,6 +40,7 @@ export function App() {
   const isPublicCatalogMode = /^\/catalogo\/?$/.test(window.location.pathname) ||
     window.location.hash.toLowerCase().includes('catalogo') || new URLSearchParams(window.location.search).has('catalogo');
   const [publicSnapshot, setPublicSnapshot] = useState<InventorySnapshot>();
+  const [businessBrand, setBusinessBrand] = useState<BusinessProfile>(DEFAULT_BUSINESS);
   const [privateSnapshot, setPrivateSnapshot] = useState<InventorySnapshot & { account: string }>();
   const [publicCatalogError, setPublicCatalogError] = useState('');
   const [backingUp, setBackingUp] = useState(false);
@@ -65,6 +67,15 @@ export function App() {
   const movements = privateData?.movements ?? emptyMovements;
   const publicProducts = publicSnapshot?.products ?? emptyProducts;
   const showCatalog = isPublicCatalogMode || activeTab === 'client_catalog';
+
+  useEffect(() => {
+    if (isPublicCatalogMode) return;
+    const controller = new AbortController();
+    void StorageService.getPublicBusiness(controller.signal).then(({ business }) => {
+      if (!controller.signal.aborted && business) setBusinessBrand(business);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [isPublicCatalogMode]);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -369,7 +380,7 @@ export function App() {
   if (!currentUser) {
     return (
       <div className="relative">
-        <LoginModal needsSetup={needsSetup} notice={sessionNotice} onLoginSuccess={handleLoginSuccess} />
+        <LoginModal needsSetup={needsSetup} notice={sessionNotice} business={businessBrand} onLoginSuccess={handleLoginSuccess} />
         {authStatusError && (
           <div role="alert" className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-xl rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">
             {authStatusError}{' '}
@@ -407,6 +418,7 @@ export function App() {
 
       <TopNav
         currentUser={currentUser}
+        business={businessBrand}
         mobileMenuOpen={mobileMenuOpen}
         onToggleMobileMenu={() => setMobileMenuOpen(open => !open)}
         searchQuery={globalSearch}
@@ -487,7 +499,7 @@ export function App() {
               />
             )}
             {activeTab === 'users' && isAdmin && <UsersView currentUsername={currentUser.username} />}
-            {activeTab === 'business' && isAdmin && <BusinessView />}
+            {activeTab === 'business' && isAdmin && <BusinessView onSaved={setBusinessBrand} />}
             {privateData && activeTab === 'barcodes' && (
               <BarcodeGeneratorModal isOpen onClose={() => setActiveTab('products')} products={products} initialSelectedProduct={barcodeSelectedProduct} />
             )}

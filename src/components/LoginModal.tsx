@@ -2,21 +2,25 @@ import React, { useState } from 'react';
 import { Lock, User, KeyRound, AlertCircle, ShieldCheck } from 'lucide-react';
 import { AuthService } from '../services/auth';
 import { UserSession } from '../types';
+import { BusinessProfile, DEFAULT_BUSINESS } from '../types/business';
 
 interface LoginModalProps {
   needsSetup: boolean;
   notice?: string;
+  business?: BusinessProfile | null;
   onLoginSuccess: (session: UserSession) => void;
 }
 
-export const LoginModal: React.FC<LoginModalProps> = ({ needsSetup, notice, onLoginSuccess }) => {
+export const LoginModal: React.FC<LoginModalProps> = ({ needsSetup, notice, business: savedBusiness, onLoginSuccess }) => {
   const [username, setUsername] = useState('');
   const [name, setName] = useState('');
   const [setupToken, setSetupToken] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [logoOk, setLogoOk] = useState(true);
+  const [failedLogo, setFailedLogo] = useState('');
+  const businessName = savedBusiness?.name || DEFAULT_BUSINESS.name;
+  const logo = savedBusiness?.logo || '/logo.png';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,23 +61,23 @@ export const LoginModal: React.FC<LoginModalProps> = ({ needsSetup, notice, onLo
           }}
         >
           <div
-            className="w-16 h-16 mx-auto mb-3 flex items-center justify-center rounded-xl overflow-hidden p-1.5"
-            style={{ background: 'rgba(255, 255, 255, 0.06)', border: '1px solid rgba(255, 255, 255, 0.1)' }}
+            className="w-24 h-24 mx-auto mb-3 flex items-center justify-center rounded-2xl overflow-hidden p-1.5"
+            style={{ background: '#0b0b0d', border: '1px solid rgba(255, 255, 255, 0.12)' }}
           >
-            {logoOk ? (
+            {failedLogo !== logo ? (
               <img
-                src="/logo.png"
-                alt="Logotipo MYS"
-                className="max-h-12 w-auto object-contain"
-                onError={() => setLogoOk(false)}
+                src={logo}
+                alt={'Logotipo de ' + businessName}
+                className="h-full w-full object-contain"
+                onError={() => setFailedLogo(logo)}
               />
             ) : (
-              <span style={{ color: 'var(--accent)', fontWeight: 900, fontSize: 18 }}>MYS</span>
+              <span style={{ color: 'var(--accent)', fontWeight: 900, fontSize: 20 }}>{businessName.slice(0, 3).toUpperCase()}</span>
             )}
           </div>
 
-          <h2 style={{ fontSize: 20, fontWeight: 900, color: '#ffffff', letterSpacing: '-0.02em' }}>
-            MY<span style={{ color: 'var(--accent)' }}>S</span>
+          <h2 style={{ fontSize: 26, fontWeight: 900, color: '#ffffff', letterSpacing: '-0.02em' }}>
+            {businessName}
           </h2>
           <p style={{ fontSize: 11, color: 'rgba(255, 255, 255, 0.55)', marginTop: 2 }}>
             {needsSetup ? 'Crea la cuenta administradora inicial' : 'Acceso privado al inventario'}

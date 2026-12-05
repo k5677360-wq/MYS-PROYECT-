@@ -107,12 +107,12 @@ export function ClientCatalogView({ products, savedBusiness, categories, loading
   return (
     <div className="flex min-h-dvh flex-col bg-[#f8f7f4] text-[#202034]">
       <header className="sticky top-0 z-30 border-b border-[#e7e4df] bg-[#f8f7f4]/95 backdrop-blur-sm">
-        <div className={frame + ' flex min-h-16 items-center justify-between gap-2 sm:min-h-20'}>
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div aria-hidden="true" className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-white font-bold shadow-sm">
-              {logo ? <img src={logo} alt="" className="size-full object-contain p-1" /> : initials}
+        <div className={frame + ' flex min-h-[4.5rem] items-center justify-between gap-2 sm:min-h-24'}>
+          <div className="flex min-w-0 items-center gap-3">
+            <div aria-hidden="true" className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-white font-bold shadow-sm sm:size-16">
+              {logo ? <img src={logo} alt="" className="size-full object-contain" /> : initials}
             </div>
-            <span title={business.name} className="truncate text-xl font-black tracking-tight">{business.name}</span>
+            <span title={business.name} className="truncate text-2xl font-black tracking-tight sm:text-3xl">{business.name}</span>
           </div>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button type="button" onClick={() => { void handleShare(); }} aria-label="Compartir catálogo" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#dedbd5] bg-white px-3 text-sm font-semibold hover:border-[#ac3029] sm:px-4">

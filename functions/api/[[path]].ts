@@ -756,6 +756,7 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
     const revision = Number.isSafeInteger(parsedRevision) ? parsedRevision : -1;
     if (route[0] === 'catalog' && method === 'GET') {
       if (route[1] === 'sync') return await inventorySnapshot(env.DB, revision);
+      if (route[1] === 'business') return json({ business: (await getBusinessProfile(env.DB)).business });
       if (route[1] === 'photos' && route.length === 3) {
         const row = await env.DB.prepare(`SELECT data FROM products WHERE id = ? AND ${publicVisibility}`)
           .bind(decodeURIComponent(route[2])).first<{ data: string }>();

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ExternalLink, ImagePlus, Store } from 'lucide-react';
+import { ExternalLink, Eye, ImagePlus, Store, X } from 'lucide-react';
 import { ApiError } from '../services/api';
 import { businessForCatalog } from '../services/business';
 import { compressImage } from '../services/images';
@@ -8,12 +8,13 @@ import { BusinessProfile, businessTextLimits, MAX_BUSINESS_LOGO_LENGTH, normaliz
 
 const inputClass = 'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-normal text-slate-900 focus-visible:outline-2 focus-visible:outline-red-700 sm:text-sm';
 
-export function BusinessView() {
+export function BusinessView({ onSaved }: { onSaved?: (business: BusinessProfile) => void }) {
   const [business, setBusiness] = useState<BusinessProfile>();
   const [version, setVersion] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [preparingLogo, setPreparingLogo] = useState(false);
+  const [logoOpen, setLogoOpen] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [reloadCount, setReloadCount] = useState(0);
@@ -68,7 +69,9 @@ export function BusinessView() {
     setSaving(true);
     try {
       const saved = await StorageService.saveBusiness({ ...business, whatsapp }, version);
-      setBusiness(businessForCatalog(saved.business));
+      const savedProfile = businessForCatalog(saved.business);
+      setBusiness(savedProfile);
+      onSaved?.(savedProfile);
       setVersion(saved.version);
       setNotice('Información guardada. El catálogo se actualizará en unos segundos.');
     } catch (cause) {
@@ -126,16 +129,22 @@ export function BusinessView() {
               Horario de atención
               <input className={inputClass} maxLength={businessTextLimits.hours} value={business.hours} onChange={event => update('hours', event.target.value)} />
             </label>
-            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 p-3 sm:col-span-2">
-              {business.logo ? <img src={business.logo} alt="Vista previa del logo" className="size-14 rounded-lg bg-slate-50 object-contain" /> : <ImagePlus size={28} aria-hidden="true" className="text-slate-600" />}
+            <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 p-4 sm:col-span-2">
+              {business.logo ? (
+                <button type="button" onClick={() => setLogoOpen(true)} aria-label="Ver logo del negocio en grande" className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-950 shadow-sm sm:size-28">
+                  <img src={business.logo} alt="" className="size-full object-contain" />
+                </button>
+              ) : <ImagePlus size={36} aria-hidden="true" className="text-slate-600" />}
               <label className="grid min-w-0 flex-1 gap-1 text-sm font-semibold text-slate-800">
                 Logo del negocio
+                <span className="text-xs font-normal text-slate-600">Elige una imagen JPG, PNG o WebP de hasta 10 MB.</span>
                 <input type="file" accept="image/jpeg,image/png,image/webp" disabled={preparingLogo} className="w-full text-xs font-normal file:mr-2 file:min-h-10 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:font-semibold file:text-slate-800" onChange={event => {
                   const file = event.currentTarget.files?.[0];
                   event.currentTarget.value = '';
                   if (file) void prepareLogo(file);
                 }} />
               </label>
+              {business.logo && <button type="button" onClick={() => setLogoOpen(true)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-800"><Eye size={16} aria-hidden="true" />Ver en grande</button>}
               {business.logo && <button type="button" disabled={preparingLogo} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-red-700" onClick={() => update('logo', '')}>Quitar logo</button>}
             </div>
           </fieldset>
@@ -143,6 +152,13 @@ export function BusinessView() {
             {saving ? 'Guardando…' : preparingLogo ? 'Preparando logo…' : 'Guardar cambios'}
           </button>
         </form>
+      )}
+      {logoOpen && business?.logo && (
+        <div className="fixed inset-0 z-[100] grid place-items-center bg-black/85 p-4" role="dialog" aria-modal="true" aria-label="Vista grande del logo" onClick={() => setLogoOpen(false)}>
+          <button type="button" autoFocus onClick={() => setLogoOpen(false)} aria-label="Cerrar logo" className="absolute right-4 top-4 grid size-12 place-items-center rounded-full bg-white text-slate-900 shadow-lg"><X size={22} aria-hidden="true" /></button>
+          <img src={business.logo} alt={'Logo de ' + business.name} onClick={event => event.stopPropagation()} className="max-h-[88dvh] max-w-[94vw] rounded-xl object-contain shadow-2xl" />
+          <p className="absolute bottom-5 left-4 right-4 text-center text-lg font-bold text-white">{business.name}</p>
+        </div>
       )}
     </section>
   );

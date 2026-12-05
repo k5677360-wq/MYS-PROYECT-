@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Search, Settings, HelpCircle, ChevronDown, Eye, Menu, ScanLine } from 'lucide-react';
 import { UserSession } from '../types';
+import { BusinessProfile, DEFAULT_BUSINESS } from '../types/business';
 
 interface TopNavProps {
   currentUser: UserSession;
+  business?: BusinessProfile | null;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   onLogout: () => void;
@@ -19,6 +21,7 @@ interface TopNavProps {
 
 export const TopNav: React.FC<TopNavProps> = ({
   currentUser,
+  business = DEFAULT_BUSINESS,
   searchQuery,
   onSearchChange,
   onLogout,
@@ -31,8 +34,10 @@ export const TopNav: React.FC<TopNavProps> = ({
   mobileMenuOpen,
   onToggleMobileMenu,
 }) => {
-  const [logoOk, setLogoOk] = useState(true);
+  const [failedLogo, setFailedLogo] = useState('');
   const [userDropdown, setUserDropdown] = useState(false);
+  const businessName = business?.name || DEFAULT_BUSINESS.name;
+  const logo = business?.logo || '/logo.png';
 
   return (
     <header
@@ -47,30 +52,30 @@ export const TopNav: React.FC<TopNavProps> = ({
         <button type="button" aria-label="Abrir menú" aria-expanded={mobileMenuOpen} aria-controls="inventory-navigation" onClick={onToggleMobileMenu} className="grid size-11 shrink-0 place-items-center rounded-lg text-slate-700 hover:bg-slate-100 md:hidden">
           <Menu size={21} />
         </button>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex min-w-0 shrink items-center gap-2">
           <div
-            className="flex items-center justify-center rounded overflow-hidden"
-            style={{ width: 30, height: 30 }}
+            className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl"
+            style={{ background: '#0b0b0d' }}
           >
-            {logoOk ? (
+            {failedLogo !== logo ? (
               <img
-                src="/logo.png"
-                alt=""
-                className="max-h-7 max-w-7 object-contain"
-                onError={() => setLogoOk(false)}
+                src={logo}
+                alt={'Logotipo de ' + businessName}
+                className="size-full object-contain"
+                onError={() => setFailedLogo(logo)}
               />
             ) : (
               <div
                 className="w-7 h-7 rounded flex items-center justify-center text-white font-black text-xs"
                 style={{ background: '#c0392b' }}
               >
-                MYS
+                {businessName.slice(0, 3).toUpperCase()}
               </div>
             )}
           </div>
-          <div className="flex items-center gap-1">
-            <span style={{ fontSize: 16, fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
-              MY<span style={{ color: '#c0392b' }}>S</span>
+          <div className="flex min-w-0 items-center gap-1">
+            <span title={businessName} className="truncate" style={{ fontSize: 19, fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
+              {businessName}
             </span>
             <ChevronDown size={14} className="hidden md:block" style={{ color: '#6b7280' }} />
           </div>

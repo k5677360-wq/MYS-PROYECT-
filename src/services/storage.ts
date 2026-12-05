@@ -45,6 +45,10 @@ export const StorageService = {
     return apiRequest('business', { signal });
   },
 
+  getPublicBusiness(signal?: AbortSignal): Promise<{ business: BusinessProfile | null }> {
+    return apiRequest('catalog/business', { signal });
+  },
+
   saveBusiness(business: BusinessProfile, version: string | null): Promise<BusinessRecord> {
     return apiRequest('business', { method: 'PUT', body: JSON.stringify({ ...business, version }) });
   },

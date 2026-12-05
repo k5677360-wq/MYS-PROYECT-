@@ -19,7 +19,7 @@ export function ProductGallery({ photos, name, index, onSelect, compact }: Galle
   return (
     <div className="min-w-0">
       <div
-        className={`relative grid touch-pan-y place-items-center overflow-hidden rounded-2xl bg-[#efeeeb] ${compact ? 'h-40' : 'h-60 sm:h-80 lg:h-[26rem]'}`}
+        className={`relative grid touch-pan-y place-items-center overflow-hidden rounded-2xl bg-slate-950 ${compact ? 'h-48' : 'h-[min(72dvh,54rem)] min-h-80'}`}
         onKeyDown={event => {
           if (!showControls || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
           event.preventDefault();
@@ -52,7 +52,7 @@ export function ProductGallery({ photos, name, index, onSelect, compact }: Galle
         <div className="mt-2 flex flex-wrap justify-center gap-1.5" aria-label="Miniaturas">
           {photos.map((photo, position) => (
             <button key={position} type="button" aria-label={`Ver foto ${position + 1}`} aria-pressed={position === current} onClick={() => onSelect(position)} className={`size-11 overflow-hidden rounded-lg border-2 bg-slate-100 ${position === current ? 'border-[#ac3029]' : 'border-transparent'}`}>
-              <img src={photo} alt="" className="size-full object-cover" />
+              <img src={photo} alt="" className="size-full bg-slate-100 object-contain" />
             </button>
           ))}
         </div>
@@ -75,7 +75,7 @@ export function ProductPhotoDialog({ title, onClose, children }: { title: string
         const bounds = event.currentTarget.getBoundingClientRect();
         if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) event.currentTarget.close();
       }
-    }} className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-4xl overflow-y-auto rounded-3xl bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/65">
+    }} className="fixed inset-0 m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-7xl overflow-y-auto rounded-3xl bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/80 sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)]">
       <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 sm:px-6">
         <h2 id={titleId} className="min-w-0 flex-1 break-words text-base font-bold sm:text-lg">{title}</h2>
         <button autoFocus type="button" aria-label="Cerrar detalle" onClick={() => dialog.current?.close()} className="grid size-11 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-800 hover:bg-slate-200"><X size={19} /></button>

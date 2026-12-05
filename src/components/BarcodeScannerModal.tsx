@@ -41,6 +41,10 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
   const [working, setWorking] = useState(false);
   const quantity = readWholeNumber(quantityInput, 1, 100_000);
   const matchedProduct = products.find(product => product.code.toLowerCase() === scannedCode?.toLowerCase());
+  const saleTotal = matchedProduct && quantity !== null
+    ? matchedProduct.sellingPrice * quantity
+    : null;
+  const formatSoles = (amount: number) => `S/ ${amount.toFixed(2)}`;
 
   const html5QrCodeRef = useRef<Html5Qrcode | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -157,7 +161,9 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
         qty,
         type === 'ENTRADA' ? 'Compra por escaneo' : 'Venta por escaneo'
       );
-      setFeedbackMessage(`✓ ${type === 'ENTRADA' ? '+' : '-'}${qty} ${matchedProduct.unit} de "${matchedProduct.name}"`);
+      setFeedbackMessage(type === 'ENTRADA'
+        ? `✓ Compra registrada: ${qty} ${matchedProduct.unit} de "${matchedProduct.name}"`
+        : `✓ Venta registrada: ${qty} ${matchedProduct.unit} de "${matchedProduct.name}" · Total ${formatSoles(matchedProduct.sellingPrice * qty)}`);
     } catch (cause) {
       setFeedbackMessage(cause instanceof Error ? cause.message : 'No se pudo registrar el movimiento.');
     } finally {
@@ -307,10 +313,10 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                 </div>
                 <div className="text-right">
                   <span style={{ fontSize: 10, textTransform: 'uppercase', fontWeight: 600, color: 'var(--text-muted)' }}>
-                    P. Venta
+                    Precio por unidad
                   </span>
                   <div style={{ fontSize: 14, fontWeight: 800, color: '#16a34a' }}>
-                    S/ {matchedProduct.sellingPrice.toFixed(2)}
+                    {formatSoles(matchedProduct.sellingPrice)}
                   </div>
                 </div>
               </div>
@@ -351,6 +357,25 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                 {quantityInput.trim() && quantity === null && (
                   <p className="text-xs text-red-700">Ingresa una cantidad entera entre 1 y 100 000.</p>
                 )}
+                {saleTotal !== null && (
+                  <div
+                    className="flex items-center justify-between gap-3 rounded-lg px-3 py-2.5"
+                    style={{ background: '#ecfdf5', border: '1px solid #a7f3d0' }}
+                    aria-live="polite"
+                  >
+                    <div>
+                      <p style={{ fontSize: 11, fontWeight: 600, color: '#166534' }}>
+                        Total de la venta · Cantidad: {quantity} {matchedProduct.unit}
+                      </p>
+                      <p style={{ fontSize: 10, color: '#15803d', marginTop: 2 }}>
+                        {formatSoles(matchedProduct.sellingPrice)} × {quantity}
+                      </p>
+                    </div>
+                    <strong style={{ fontSize: 20, color: '#166534', whiteSpace: 'nowrap' }}>
+                      {formatSoles(saleTotal)}
+                    </strong>
+                  </div>
+                )}
                 <div className={`grid ${isAdmin ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
                   {isAdmin && <button
                     onClick={() => handleAction('ENTRADA')}
@@ -368,7 +393,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                     style={{ background: 'var(--accent)' }}
                   >
                     <Minus size={14} />
-                    Venta
+                    {saleTotal === null ? 'Venta' : `Venta · ${formatSoles(saleTotal)}`}
                   </button>
                 </div>
               </div>
